@@ -1,0 +1,35 @@
+# Dependencies
+node_modules/
+.pnp
+.pnp.js
+
+# Builds & caches
+.next/
+dist/
+build/
+out/
+*.tsbuildinfo
+.turbo/
+
+# Environment & secrets
+.env
+.env.local
+.env.*.local
+!.env.example
+
+# Private local document storage & embedded dev DB
+storage/*
+!storage/.gitkeep
+.viraldocs-pg/
+
+# Logs
+logs/
+*.log
+npm-debug.log*
+
+# OS & editor
+.DS_Store
+Thumbs.db
+.vscode/
+.idea/
+coverage/

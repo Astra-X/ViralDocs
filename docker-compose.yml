@@ -1,0 +1,20 @@
+services:
+  postgres:
+    image: pgvector/pgvector:pg16
+    container_name: viraldocs-postgres
+    environment:
+      POSTGRES_USER: viraldocs
+      POSTGRES_PASSWORD: viraldocs_dev_password
+      POSTGRES_DB: viraldocs
+    ports:
+      - "5432:5432"
+    volumes:
+      - viraldocs_pgdata:/var/lib/postgresql/data
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U viraldocs -d viraldocs"]
+      interval: 5s
+      timeout: 5s
+      retries: 10
+
+volumes:
+  viraldocs_pgdata:

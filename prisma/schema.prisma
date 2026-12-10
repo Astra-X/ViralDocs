@@ -1,0 +1,213 @@
+generator client {
+  provider = "prisma-client-js"
+}
+
+datasource db {
+  provider  = "postgresql"
+  url       = env("DATABASE_URL")
+  directUrl = env("DIRECT_URL")
+}
+
+enum DocumentStatus {
+  UPLOADED
+  PROCESSING
+  READY
+  FAILED
+}
+
+enum OcrStatus {
+  NOT_NEEDED
+  APPLIED
+  UNSUPPORTED_SCANNED_PAGES
+}
+
+enum JobStatus {
+  PENDING
+  RUNNING
+  COMPLETED
+  FAILED
+}
+
+enum MessageRole {
+  user
+  assistant
+}
+
+model User {
+  id           String   @id @default(uuid()) @db.Uuid
+  email        String   @unique @db.VarChar(255)
+  name         String   @db.VarChar(100)
+  passwordHash String   @map("password_hash")
+  createdAt    DateTime @default(now()) @map("created_at")
+  updatedAt    DateTime @updatedAt @map("updated_at")
+
+  documents     Document[]
+  versions      DocumentVersion[]
+  chunks        DocumentChunk[]
+  ingestionJobs IngestionJob[]
+  conversations Conversation[]
+  messages      Message[]
+  citations     Citation[]
+
+  @@map("users")
+}
+
+model Document {
+  id               String   @id @default(uuid()) @db.Uuid
+  userId           String   @map("user_id") @db.Uuid
+  title            String   @db.VarChar(255)
+  currentVersionId String?  @map("current_version_id") @db.Uuid
+  createdAt        DateTime @default(now()) @map("created_at")
+  updatedAt        DateTime @updatedAt @map("updated_at")
+
+  user      User              @relation(fields: [userId], references: [id], onDelete: Cascade)
+  versions  DocumentVersion[]
+  chunks    DocumentChunk[]
+  jobs      IngestionJob[]
+  citations Citation[]
+
+  @@index([userId, updatedAt(sort: Desc)])
+  @@index([userId, currentVersionId])
+  @@map("documents")
+}
+
+model DocumentVersion {
+  id               String         @id @default(uuid()) @db.Uuid
+  documentId       String         @map("document_id") @db.Uuid
+  userId           String         @map("user_id") @db.Uuid
+  versionNumber    Int            @map("version_number")
+  filename         String         @db.VarChar(255)
+  storageKey       String         @map("storage_key")
+  mimeType         String         @map("mime_type") @db.VarChar(120)
+  fileSize         Int            @map("file_size")
+  checksumSha256   String         @map("checksum_sha256") @db.VarChar(64)
+  status           DocumentStatus @default(UPLOADED)
+  pageCount        Int?           @map("page_count")
+  chunkCount       Int            @default(0) @map("chunk_count")
+  ocrStatus        OcrStatus      @default(NOT_NEEDED) @map("ocr_status")
+  unsupportedPages Int[]          @default([]) @map("unsupported_pages")
+  errorMessage     String?        @map("error_message")
+  isActive         Boolean        @default(false) @map("is_active")
+  createdAt        DateTime       @default(now()) @map("created_at")
+  processedAt      DateTime?      @map("processed_at")
+
+  document  Document        @relation(fields: [documentId], references: [id], onDelete: Cascade)
+  user      User            @relation(fields: [userId], references: [id], onDelete: Cascade)
+  chunks    DocumentChunk[]
+  job       IngestionJob?
+  citations Citation[]
+
+  @@unique([documentId, versionNumber])
+  @@index([userId, status])
+  @@index([documentId, isActive])
+  @@map("document_versions")
+}
+
+model DocumentChunk {
+  id                 String                       @id @default(uuid()) @db.Uuid
+  userId             String                       @map("user_id") @db.Uuid
+  documentId         String                       @map("document_id") @db.Uuid
+  documentVersionId  String                       @map("document_version_id") @db.Uuid
+  pageNumber         Int                          @map("page_number")
+  chunkIndex         Int                          @map("chunk_index")
+  sourceFilename     String                       @map("source_filename") @db.VarChar(255)
+  content            String
+  tokenCount         Int                          @map("token_count")
+  isTable            Boolean                      @default(false) @map("is_table")
+  extractionMetadata Json                         @default("{}") @map("extraction_metadata")
+  embedding          Unsupported("vector(1536)")?
+  searchVector       Unsupported("tsvector")?     @map("search_vector")
+  createdAt          DateTime                     @default(now()) @map("created_at")
+
+  user            User            @relation(fields: [userId], references: [id], onDelete: Cascade)
+  document        Document        @relation(fields: [documentId], references: [id], onDelete: Cascade)
+  documentVersion DocumentVersion @relation(fields: [documentVersionId], references: [id], onDelete: Cascade)
+  citations       Citation[]
+
+  @@unique([documentVersionId, chunkIndex])
+  @@index([userId, documentVersionId])
+  @@index([documentVersionId, pageNumber, chunkIndex])
+  @@map("document_chunks")
+}
+
+model IngestionJob {
+  id                String    @id @default(uuid()) @db.Uuid
+  userId            String    @map("user_id") @db.Uuid
+  documentId        String    @map("document_id") @db.Uuid
+  documentVersionId String    @unique @map("document_version_id") @db.Uuid
+  status            JobStatus @default(PENDING)
+  attempts          Int       @default(0)
+  maxAttempts       Int       @default(3) @map("max_attempts")
+  runAfter          DateTime  @default(now()) @map("run_after")
+  lockedAt          DateTime? @map("locked_at")
+  lockedBy          String?   @map("locked_by") @db.VarChar(100)
+  lastError         String?   @map("last_error")
+  createdAt         DateTime  @default(now()) @map("created_at")
+  updatedAt         DateTime  @updatedAt @map("updated_at")
+  completedAt       DateTime? @map("completed_at")
+
+  user            User            @relation(fields: [userId], references: [id], onDelete: Cascade)
+  document        Document        @relation(fields: [documentId], references: [id], onDelete: Cascade)
+  documentVersion DocumentVersion @relation(fields: [documentVersionId], references: [id], onDelete: Cascade)
+
+  @@index([status, runAfter])
+  @@map("ingestion_jobs")
+}
+
+model Conversation {
+  id          String   @id @default(uuid()) @db.Uuid
+  userId      String   @map("user_id") @db.Uuid
+  title       String   @db.VarChar(200)
+  documentIds String[] @default([]) @map("document_ids") @db.Uuid
+  createdAt   DateTime @default(now()) @map("created_at")
+  updatedAt   DateTime @updatedAt @map("updated_at")
+
+  user     User      @relation(fields: [userId], references: [id], onDelete: Cascade)
+  messages Message[]
+
+  @@index([userId, updatedAt(sort: Desc)])
+  @@map("conversations")
+}
+
+model Message {
+  id             String      @id @default(uuid()) @db.Uuid
+  conversationId String      @map("conversation_id") @db.Uuid
+  userId         String      @map("user_id") @db.Uuid
+  role           MessageRole
+  content        String
+  abstained      Boolean     @default(false)
+  createdAt      DateTime    @default(now()) @map("created_at")
+
+  conversation Conversation @relation(fields: [conversationId], references: [id], onDelete: Cascade)
+  user         User         @relation(fields: [userId], references: [id], onDelete: Cascade)
+  citations    Citation[]
+
+  @@index([conversationId, createdAt(sort: Asc)])
+  @@index([userId])
+  @@map("messages")
+}
+
+model Citation {
+  id                String   @id @default(uuid()) @db.Uuid
+  messageId         String   @map("message_id") @db.Uuid
+  userId            String   @map("user_id") @db.Uuid
+  documentId        String   @map("document_id") @db.Uuid
+  documentVersionId String   @map("document_version_id") @db.Uuid
+  chunkId           String   @map("chunk_id") @db.Uuid
+  citationIndex     Int      @map("citation_index")
+  pageNumber        Int      @map("page_number")
+  excerpt           String
+  similarityScore   Float    @map("similarity_score")
+  createdAt         DateTime @default(now()) @map("created_at")
+
+  message         Message         @relation(fields: [messageId], references: [id], onDelete: Cascade)
+  user            User            @relation(fields: [userId], references: [id], onDelete: Cascade)
+  document        Document        @relation(fields: [documentId], references: [id], onDelete: Cascade)
+  documentVersion DocumentVersion @relation(fields: [documentVersionId], references: [id], onDelete: Cascade)
+  chunk           DocumentChunk   @relation(fields: [chunkId], references: [id], onDelete: Cascade)
+
+  @@index([messageId, citationIndex])
+  @@index([userId])
+  @@index([documentId])
+  @@map("citations")
+}

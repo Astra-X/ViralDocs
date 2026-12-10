@@ -1,0 +1,2 @@
+migration_lock = true
+provider = "postgresql"

@@ -1,0 +1,9 @@
+node_modules
+.next
+dist
+storage
+.viraldocs-pg
+.env
+.env.*
+!.env.example
+.git
