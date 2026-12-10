@@ -13,6 +13,7 @@ import Link from 'next/link';
 import { useParams, useRouter, useSearchParams } from 'next/navigation';
 import { Suspense, useCallback, useEffect, useMemo, useState } from 'react';
 import { AppShell } from '@/components/app-shell';
+import { useAuth } from '@/components/auth-provider';
 import { PdfCanvasViewer } from '@/components/pdf-canvas-viewer';
 import { api, ApiClientError } from '@/lib/api-client';
 
@@ -33,6 +34,7 @@ function highlightExcerptInText(text: string, excerpt: string) {
 }
 
 function DocumentViewerInner() {
+  const { user, loading: authLoading } = useAuth();
   const params = useParams<{ id: string }>();
   const searchParams = useSearchParams();
   const router = useRouter();
@@ -94,8 +96,9 @@ function DocumentViewerInner() {
   );
 
   useEffect(() => {
+    if (authLoading || !user) return;
     void loadDocumentAndPages(initialVersionId);
-  }, [loadDocumentAndPages, initialVersionId]);
+  }, [authLoading, user, loadDocumentAndPages, initialVersionId]);
 
   const activeVersion = useMemo(() => {
     if (!doc) return null;

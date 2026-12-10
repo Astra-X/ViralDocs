@@ -36,7 +36,7 @@ function StatusBadge({ status }: { status: string }) {
 }
 
 export default function DashboardPage() {
-  const { user } = useAuth();
+  const { user, loading: authLoading } = useAuth();
   const router = useRouter();
   const fileInputRef = useRef<HTMLInputElement | null>(null);
 
@@ -69,8 +69,9 @@ export default function DashboardPage() {
   }, []);
 
   useEffect(() => {
+    if (authLoading || !user) return;
     void loadDashboard();
-  }, [loadDashboard]);
+  }, [authLoading, user, loadDashboard]);
 
   // Poll briefly if any recent document is still ingesting
   useEffect(() => {

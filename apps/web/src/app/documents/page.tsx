@@ -20,6 +20,7 @@ import Link from 'next/link';
 import { useRouter } from 'next/navigation';
 import { useCallback, useEffect, useRef, useState, type DragEvent } from 'react';
 import { AppShell } from '@/components/app-shell';
+import { useAuth } from '@/components/auth-provider';
 import { api, ApiClientError } from '@/lib/api-client';
 
 function formatBytes(bytes: number): string {
@@ -54,6 +55,7 @@ function StatusPill({ status }: { status: string }) {
 }
 
 export default function DocumentsPage() {
+  const { user, loading: authLoading } = useAuth();
   const router = useRouter();
   const uploadInputRef = useRef<HTMLInputElement | null>(null);
   const replaceInputRef = useRef<HTMLInputElement | null>(null);
@@ -101,8 +103,9 @@ export default function DocumentsPage() {
   }, [page, search, statusFilter]);
 
   useEffect(() => {
+    if (authLoading || !user) return;
     void loadDocuments();
-  }, [loadDocuments]);
+  }, [authLoading, user, loadDocuments]);
 
   // Auto-poll while any document is uploading/processing
   useEffect(() => {

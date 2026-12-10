@@ -30,9 +30,11 @@ import {
   type FormEvent,
 } from 'react';
 import { AppShell } from '@/components/app-shell';
+import { useAuth } from '@/components/auth-provider';
 import { api, ApiClientError } from '@/lib/api-client';
 
 function ChatWorkspaceInner() {
+  const { user, loading: authLoading } = useAuth();
   const searchParams = useSearchParams();
   const router = useRouter();
   const urlConvId = searchParams.get('id');
@@ -79,6 +81,7 @@ function ChatWorkspaceInner() {
   }, []);
 
   useEffect(() => {
+    if (authLoading || !user) return;
     async function init() {
       try {
         const list = await loadSidebarAndDocs();
@@ -96,7 +99,7 @@ function ChatWorkspaceInner() {
       }
     }
     void init();
-  }, [urlConvId, loadSidebarAndDocs, loadConversation]);
+  }, [authLoading, user, urlConvId, loadSidebarAndDocs, loadConversation]);
 
   useEffect(() => {
     messagesEndRef.current?.scrollIntoView({ behavior: 'smooth' });
