@@ -280,14 +280,19 @@ No AI credentials or model names are hardcoded anywhere in the codebase. Configu
   LLM_MODEL=claude-3-5-sonnet-latest
   LLM_API_KEY=sk-ant-...
   ```
-- **OpenAI-Compatible (e.g., Ollama / vLLM / OpenRouter)**:
+- **OpenAI-Compatible / OpenRouter (e.g., NVIDIA Nemotron 3.5 Super VL, Ollama, vLLM)**:
   ```env
   EMBEDDING_PROVIDER=openai-compatible
-  EMBEDDING_BASE_URL=http://localhost:11434/v1
-  EMBEDDING_MODEL=nomic-embed-text
+  EMBEDDING_BASE_URL=https://openrouter.ai/api/v1
+  EMBEDDING_MODEL=nvidia/nemotron-3.5-embed-1b:free
+  EMBEDDING_DIMENSIONS=1536
+  EMBEDDING_API_KEY=sk-or-...
+
   LLM_PROVIDER=openai-compatible
-  LLM_BASE_URL=http://localhost:11434/v1
-  LLM_MODEL=llama3.1
+  LLM_BASE_URL=https://openrouter.ai/api/v1
+  LLM_MODEL=nvidia/nemotron-3.5-super-vl:free
+  LLM_API_KEY=sk-or-...
+  LLM_MAX_OUTPUT_TOKENS=4000
   ```
 - **Offline Evaluation / Automated Tests (`mock`)**:
   Uses `DeterministicMockEmbeddingProvider` (feature-hashed semantic/lexical projection into 1536-dim normalized vectors) and `GroundedMockLLMProvider` (extractive evidence-grounded synthesizer with prompt-injection filtering and strict abstention).

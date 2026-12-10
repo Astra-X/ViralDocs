@@ -184,6 +184,9 @@ class OpenAIStyleLLMProvider implements LLMProvider {
         headers: {
           'Content-Type': 'application/json',
           ...(this.apiKey ? { Authorization: `Bearer ${this.apiKey}` } : {}),
+          ...(this.baseUrl.includes('openrouter.ai')
+            ? { 'HTTP-Referer': env.APP_URL, 'X-Title': 'ViralDocs' }
+            : {}),
         },
         body: JSON.stringify({
           model: this.model,

@@ -119,6 +119,10 @@ class OpenAIStyleEmbeddingProvider implements EmbeddingProvider {
 
   async embedBatch(texts: string[]): Promise<number[][]> {
     if (texts.length === 0) return [];
+    const sendDimensions =
+      this.providerName === 'openai' ||
+      this.baseUrl.includes('openrouter.ai');
+
     const response = await fetchWithRetry(
       `${this.baseUrl}/embeddings`,
       {
@@ -126,13 +130,14 @@ class OpenAIStyleEmbeddingProvider implements EmbeddingProvider {
         headers: {
           'Content-Type': 'application/json',
           ...(this.apiKey ? { Authorization: `Bearer ${this.apiKey}` } : {}),
+          ...(this.baseUrl.includes('openrouter.ai')
+            ? { 'HTTP-Referer': env.APP_URL, 'X-Title': 'ViralDocs' }
+            : {}),
         },
         body: JSON.stringify({
           model: this.model,
           input: texts,
-          ...(this.providerName === 'openai'
-            ? { dimensions: this.dimensions }
-            : {}),
+          ...(sendDimensions ? { dimensions: this.dimensions } : {}),
         }),
       },
       this.timeoutMs
