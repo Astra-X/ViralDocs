@@ -8,6 +8,7 @@ import {
   Highlighter,
   Layers,
   MessageSquare,
+  ShieldCheck,
 } from 'lucide-react';
 import Link from 'next/link';
 import { useParams, useRouter, useSearchParams } from 'next/navigation';
@@ -25,7 +26,7 @@ function highlightExcerptInText(text: string, excerpt: string) {
   return (
     <>
       {text.slice(0, idx)}
-      <mark className="bg-amber-200 text-[#172B25] px-0.5 rounded">
+      <mark className="bg-amber-200/90 text-[#13251F] px-1 rounded">
         {text.slice(idx, idx + probe.length)}
       </mark>
       {text.slice(idx + probe.length)}
@@ -137,29 +138,33 @@ function DocumentViewerInner() {
 
   return (
     <AppShell>
-      <div className="max-w-7xl mx-auto px-6 py-6">
-        {/* Top bar */}
-        <div className="flex flex-col lg:flex-row lg:items-center lg:justify-between gap-4 pb-5 border-b border-[#E4EAE6]">
+      {/* Top Document Inspector Bar */}
+      <header className="bg-white border-b border-[#DCE4DF]">
+        <div className="max-w-7xl mx-auto px-6 py-5 flex flex-col lg:flex-row lg:items-center lg:justify-between gap-4">
           <div className="flex items-start gap-3">
             <Link
               href="/documents"
-              className="mt-1 p-1.5 rounded-lg border border-[#E4EAE6] bg-white hover:border-[#073B2F]"
+              className="mt-0.5 p-2 rounded-xl border border-[#DCE4DF] bg-[#F8FAF9] hover:border-[#073B2F] text-[#13251F] transition-colors"
               aria-label="Back to documents"
             >
               <ArrowLeft className="h-4 w-4" />
             </Link>
             <div>
-              <h1 className="text-xl font-semibold tracking-tight">
+              <div className="inline-flex items-center gap-1.5 text-[11px] font-semibold uppercase tracking-wider text-[#0E6B53]">
+                <ShieldCheck className="h-3.5 w-3.5" />
+                Source Inspector
+              </div>
+              <h1 className="text-xl font-semibold tracking-tight text-[#13251F] mt-0.5">
                 {doc?.title ?? 'Document Viewer'}
               </h1>
               {activeVersion && (
-                <div className="flex flex-wrap items-center gap-2 mt-1 text-xs text-[#77837D]">
+                <div className="flex flex-wrap items-center gap-2 mt-1 text-xs text-[#5F716A]">
                   <span>{activeVersion.filename}</span>
                   <span>•</span>
                   <span
-                    className={`px-2 py-0.5 rounded font-medium ${
+                    className={`px-2 py-0.5 rounded-full font-semibold ${
                       activeVersion.isActive
-                        ? 'bg-[#EBF2EE] text-[#073B2F]'
+                        ? 'bg-[#E8F1EC] text-[#073B2F]'
                         : 'bg-amber-50 text-amber-800'
                     }`}
                   >
@@ -167,7 +172,7 @@ function DocumentViewerInner() {
                     {activeVersion.isActive ? '(Active)' : '(Inactive)'}
                   </span>
                   <span>•</span>
-                  <span>{activeVersion.status}</span>
+                  <span className="font-medium">{activeVersion.status}</span>
                 </div>
               )}
             </div>
@@ -177,12 +182,12 @@ function DocumentViewerInner() {
             <div className="flex flex-wrap items-center gap-2.5">
               {doc.versions.length > 1 && (
                 <div className="flex items-center gap-1.5">
-                  <Layers className="h-4 w-4 text-[#77837D]" />
+                  <Layers className="h-4 w-4 text-[#5F716A]" />
                   <select
                     value={activeVersion.id}
                     onChange={(e) => void handleVersionChange(e.target.value)}
                     aria-label="Select document version"
-                    className="px-3 py-1.5 rounded-lg bg-white border border-[#E4EAE6] text-xs font-medium"
+                    className="px-3 py-2 rounded-xl bg-white border border-[#DCE4DF] text-xs font-semibold text-[#13251F]"
                   >
                     {doc.versions.map((v) => (
                       <option key={v.id} value={v.id}>
@@ -198,7 +203,7 @@ function DocumentViewerInner() {
                   versionId: activeVersion.id,
                   download: true,
                 })}
-                className="inline-flex items-center gap-1.5 px-3.5 py-2 rounded-lg bg-white border border-[#E4EAE6] hover:border-[#073B2F] text-xs font-medium"
+                className="inline-flex items-center gap-1.5 px-3.5 py-2 rounded-xl bg-white border border-[#DCE4DF] hover:border-[#073B2F] text-xs font-semibold text-[#13251F] transition-colors"
               >
                 <Download className="h-3.5 w-3.5" />
                 Download original
@@ -208,7 +213,7 @@ function DocumentViewerInner() {
                 type="button"
                 onClick={() => void handleAskAboutDoc()}
                 disabled={!doc.activeVersion}
-                className="inline-flex items-center gap-1.5 px-3.5 py-2 rounded-lg bg-[#073B2F] hover:bg-[#05251E] disabled:opacity-50 text-white text-xs font-medium"
+                className="inline-flex items-center gap-1.5 px-4 py-2 rounded-xl bg-[#073B2F] hover:bg-[#052920] disabled:opacity-50 text-white text-xs font-semibold transition-colors shadow-sm"
               >
                 <MessageSquare className="h-3.5 w-3.5" />
                 Ask AI
@@ -216,17 +221,21 @@ function DocumentViewerInner() {
             </div>
           )}
         </div>
+      </header>
 
+      <div className="max-w-7xl mx-auto px-6 py-6 space-y-5">
         {/* Cited Passage Banner */}
         {citedExcerpt && (
-          <div className="mt-4 p-4 rounded-xl bg-[#EBF2EE] border border-[#C6D9CE] flex items-start gap-3">
-            <Highlighter className="h-4 w-4 text-[#073B2F] shrink-0 mt-0.5" />
+          <div className="p-4 rounded-2xl bg-[#E8F1EC] border border-[#BFD6C9] flex items-start gap-3">
+            <div className="h-8 w-8 rounded-xl bg-[#073B2F] text-white flex items-center justify-center shrink-0">
+              <Highlighter className="h-4 w-4" />
+            </div>
             <div className="text-xs">
               <p className="font-semibold text-[#073B2F]">
                 Cited Supporting Passage (Page {initialPage}
                 {activeVersion ? `, v${activeVersion.versionNumber}` : ''})
               </p>
-              <p className="mt-1 text-[#172B25] leading-relaxed">
+              <p className="mt-1 text-[#13251F] leading-relaxed">
                 &ldquo;{citedExcerpt}&rdquo;
               </p>
             </div>
@@ -234,17 +243,17 @@ function DocumentViewerInner() {
         )}
 
         {error && (
-          <div className="mt-4 p-4 rounded-xl bg-red-50 border border-red-200 text-sm text-red-800">
+          <div className="p-4 rounded-xl bg-red-50 border border-red-200 text-sm text-red-800">
             {error}
           </div>
         )}
 
         {loading ? (
-          <div className="mt-6 p-10 text-center text-sm text-[#77837D] bg-white border border-[#E4EAE6] rounded-xl">
-            Loading document...
+          <div className="portal-card p-12 text-center text-sm text-[#5F716A]">
+            Loading document and extracted passages...
           </div>
         ) : doc && activeVersion ? (
-          <div className="mt-6 grid lg:grid-cols-12 gap-6 items-start">
+          <div className="grid lg:grid-cols-12 gap-6 items-start">
             {/* Primary Preview (PDF Canvas or DOCX Structured Preview) */}
             <div className="lg:col-span-7">
               {activeVersion.mimeType === 'application/pdf' ? (
@@ -257,8 +266,8 @@ function DocumentViewerInner() {
                   highlightExcerpt={citedExcerpt}
                 />
               ) : (
-                <div className="bg-white border border-[#E4EAE6] rounded-xl p-6">
-                  <div className="flex items-center justify-between pb-4 border-b border-[#E4EAE6]">
+                <div className="portal-card p-6">
+                  <div className="flex items-center justify-between pb-4 border-b border-[#DCE4DF]">
                     <div className="flex items-center gap-2 text-sm font-semibold">
                       <FileText className="h-4 w-4 text-[#073B2F]" />
                       DOCX Structured Page View
@@ -269,11 +278,11 @@ function DocumentViewerInner() {
                           type="button"
                           disabled={pageNumber <= 1}
                           onClick={() => setPageNumber((p) => Math.max(1, p - 1))}
-                          className="px-2.5 py-1 rounded border border-[#E4EAE6] disabled:opacity-40"
+                          className="px-2.5 py-1 rounded-lg border border-[#DCE4DF] disabled:opacity-40"
                         >
                           Prev
                         </button>
-                        <span>
+                        <span className="font-medium">
                           Section {pageNumber} / {pagesData.length}
                         </span>
                         <button
@@ -282,7 +291,7 @@ function DocumentViewerInner() {
                           onClick={() =>
                             setPageNumber((p) => Math.min(pagesData.length, p + 1))
                           }
-                          className="px-2.5 py-1 rounded border border-[#E4EAE6] disabled:opacity-40"
+                          className="px-2.5 py-1 rounded-lg border border-[#DCE4DF] disabled:opacity-40"
                         >
                           Next
                         </button>
@@ -291,17 +300,17 @@ function DocumentViewerInner() {
                   </div>
                   <div className="mt-4 space-y-4">
                     {currentPageChunks.length === 0 ? (
-                      <p className="text-sm text-[#77837D]">
+                      <p className="text-sm text-[#5F716A]">
                         No extracted passages available for this section.
                       </p>
                     ) : (
                       currentPageChunks.map((c) => (
                         <div
                           key={c.id}
-                          className={`p-4 rounded-lg border text-sm leading-relaxed whitespace-pre-wrap ${
+                          className={`p-4 rounded-xl border text-sm leading-relaxed whitespace-pre-wrap ${
                             c.isTable
-                              ? 'bg-[#F7F9F7] border-[#D7E2DC] font-mono text-xs'
-                              : 'bg-white border-[#E4EAE6]'
+                              ? 'bg-[#F8FAF9] border-[#CEDAD3] font-mono text-xs'
+                              : 'bg-white border-[#DCE4DF]'
                           }`}
                         >
                           {highlightExcerptInText(c.content, citedExcerpt)}
@@ -314,17 +323,17 @@ function DocumentViewerInner() {
             </div>
 
             {/* Extracted Page Passages & Verification Inspector */}
-            <div className="lg:col-span-5 bg-white border border-[#E4EAE6] rounded-xl overflow-hidden">
-              <div className="px-5 py-3.5 border-b border-[#E4EAE6] bg-[#F7F9F7] flex items-center justify-between">
-                <h2 className="text-xs font-semibold uppercase tracking-wider text-[#77837D]">
-                  Extracted Text & Tables — Page {pageNumber}
+            <div className="lg:col-span-5 portal-card overflow-hidden">
+              <div className="px-5 py-3.5 border-b border-[#DCE4DF] bg-[#F8FAF9] flex items-center justify-between">
+                <h2 className="text-xs font-semibold uppercase tracking-wider text-[#5F716A]">
+                  Extracted Chunks — Page {pageNumber}
                 </h2>
                 {pagesData.length > 0 && (
                   <select
                     value={pageNumber}
                     onChange={(e) => setPageNumber(Number(e.target.value))}
                     aria-label="Jump to extracted page"
-                    className="px-2 py-1 rounded border border-[#E4EAE6] bg-white text-xs"
+                    className="px-2.5 py-1 rounded-lg border border-[#DCE4DF] bg-white text-xs font-medium"
                   >
                     {pagesData.map((p) => (
                       <option key={p.pageNumber} value={p.pageNumber}>
@@ -335,9 +344,9 @@ function DocumentViewerInner() {
                 )}
               </div>
 
-              <div className="p-4 space-y-3 max-h-[70vh] overflow-y-auto">
+              <div className="p-4 space-y-3 max-h-[72vh] overflow-y-auto">
                 {currentPageChunks.length === 0 ? (
-                  <p className="text-xs text-[#77837D]">
+                  <p className="text-xs text-[#5F716A] p-2">
                     {activeVersion.status === 'READY'
                       ? 'No indexed text chunks on this page.'
                       : `Document version status is ${activeVersion.status}.`}
@@ -346,18 +355,20 @@ function DocumentViewerInner() {
                   currentPageChunks.map((chunk) => (
                     <div
                       key={chunk.id}
-                      className="p-3.5 rounded-lg border border-[#E4EAE6] bg-[#F7F9F7]/50"
+                      className="p-4 rounded-xl border border-[#DCE4DF] bg-[#F8FAF9]"
                     >
-                      <div className="flex items-center justify-between text-[11px] text-[#77837D] mb-1.5">
-                        <span>Chunk #{chunk.chunkIndex + 1}</span>
+                      <div className="flex items-center justify-between text-[11px] text-[#5F716A] mb-2">
+                        <span className="font-semibold text-[#13251F]">
+                          Chunk #{chunk.chunkIndex + 1}
+                        </span>
                         {chunk.isTable && (
-                          <span className="px-1.5 py-0.5 rounded bg-[#EBF2EE] text-[#073B2F] font-medium">
+                          <span className="px-2 py-0.5 rounded-full bg-[#E8F1EC] text-[#073B2F] font-semibold">
                             Table
                           </span>
                         )}
                       </div>
                       <p
-                        className={`text-xs leading-relaxed whitespace-pre-wrap ${
+                        className={`text-xs leading-relaxed whitespace-pre-wrap text-[#13251F] ${
                           chunk.isTable ? 'font-mono' : ''
                         }`}
                       >
@@ -379,8 +390,8 @@ export default function DocumentViewerPage() {
   return (
     <Suspense
       fallback={
-        <div className="min-h-screen flex items-center justify-center bg-[#F7F9F7] text-sm text-[#77837D]">
-          Loading viewer...
+        <div className="min-h-screen flex items-center justify-center bg-[#F4F7F5] text-sm text-[#5F716A]">
+          Loading source inspector...
         </div>
       }
     >

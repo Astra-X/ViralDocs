@@ -76,12 +76,37 @@ export async function startEmbeddedPostgres(options?: {
   port?: number;
 }): Promise<EmbeddedPgHandle> {
   const port = options?.port ?? (await getFreePort());
-  const db = new PGlite({
+  let db = new PGlite({
     ...(options?.dataDir ? { dataDir: options.dataDir } : {}),
     extensions: { vector },
   });
 
-  await db.waitReady;
+  try {
+    await db.waitReady;
+  } catch (err) {
+    if (!options?.dataDir) {
+      throw err;
+    }
+    const backupDir = `${options.dataDir}.corrupt-${Date.now()}`;
+    logger.error(
+      'Embedded PGlite data directory failed to initialize (corrupted WAL or abrupt shutdown); backing up and reinitializing',
+      {
+        dataDir: options.dataDir,
+        backupDir,
+        errorMessage: err instanceof Error ? err.message : String(err),
+      }
+    );
+    await db.close().catch(() => undefined);
+    await fs.rename(options.dataDir, backupDir).catch(async () => {
+      await fs.rm(options.dataDir!, { recursive: true, force: true });
+    });
+    db = new PGlite({
+      dataDir: options.dataDir,
+      extensions: { vector },
+    });
+    await db.waitReady;
+  }
+
   await applySqlMigrations(db);
 
   const server = new PGLiteSocketServer({

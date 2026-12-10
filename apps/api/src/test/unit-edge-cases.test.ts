@@ -252,5 +252,94 @@ describe('Unit & Edge-Case Security Tests', () => {
 
       await created.ingestionWorker.stop();
     });
+
+    it('re-embeds stale READY chunks on provider/model change and handles greetings cleanly', async () => {
+      const storage = new LocalDiskStorageProvider(storageDir);
+      const mockEmbedder = new DeterministicMockEmbeddingProvider(1536);
+      const created = createApp({
+        storage,
+        embeddingProvider: mockEmbedder,
+        llmProvider: new GroundedMockLLMProvider(),
+      });
+
+      const user = await registerTestUser(created.app, {
+        email: 'dave@example.com',
+        name: 'Dave Bowman',
+        password: 'Password123',
+      });
+
+      const pdf = await createMultiPageTestPdf({
+        pages: [
+          {
+            heading: 'Annual Financial Summary',
+            bodyLines: [
+              'Total company revenue in 2025 reached 65.0 crore INR across retail and digital channels.',
+            ],
+          },
+        ],
+      });
+
+      const up = await user.agent
+        .post('/api/documents')
+        .set('X-CSRF-Token', user.csrfToken)
+        .attach('file', pdf, {
+          filename: 'financials.pdf',
+          contentType: 'application/pdf',
+        });
+      expect(up.status).toBe(201);
+      const docId = up.body.document.id;
+      await created.ingestionWorker.drainPendingJobs();
+
+      // Simulate legacy/mismatched embedding metadata and a zeroed-out stale vector
+      const zeroVector = `[${Array(1536).fill(0).join(',')}]`;
+      await withSystemDb(async (tx) => {
+        await tx.$executeRaw`
+          UPDATE "document_chunks"
+          SET "embedding" = ${zeroVector}::vector,
+              "extraction_metadata" = '{}'::jsonb
+          WHERE "document_id" = ${docId}::uuid
+        `;
+      });
+
+      // Reconcile should detect the mismatch and re-embed all chunks
+      const reconciled = await created.ingestionWorker.reconcileStaleEmbeddings();
+      expect(reconciled).toBe(true);
+
+      const conv = await user.agent
+        .post('/api/conversations')
+        .set('X-CSRF-Token', user.csrfToken)
+        .send({ documentIds: [docId] });
+      expect(conv.status).toBe(201);
+      const convId = conv.body.conversation.id;
+
+      // Pure greeting should not falsely abstain as insufficient evidence
+      const greet = await user.agent
+        .post(`/api/conversations/${convId}/messages`)
+        .set('X-CSRF-Token', user.csrfToken)
+        .send({ content: 'hey' });
+      expect(greet.status).toBe(201);
+      expect(greet.body.assistantMessage.abstained).toBe(false);
+      expect(greet.body.assistantMessage.citations).toHaveLength(0);
+
+      // Re-embedded document should now answer the revenue question with citation
+      const rev = await user.agent
+        .post(`/api/conversations/${convId}/messages`)
+        .set('X-CSRF-Token', user.csrfToken)
+        .send({ content: 'What was the company revenue in 2025?' });
+      expect(rev.status).toBe(201);
+      expect(rev.body.assistantMessage.abstained).toBe(false);
+      expect(rev.body.assistantMessage.content).toContain('65.0 crore');
+      expect(rev.body.assistantMessage.citations.length).toBeGreaterThanOrEqual(1);
+
+      // Greeting + unrelated factual question must still go through RAG and abstain
+      const unrelated = await user.agent
+        .post(`/api/conversations/${convId}/messages`)
+        .set('X-CSRF-Token', user.csrfToken)
+        .send({ content: 'hey, what is the orbital velocity of Neptune?' });
+      expect(unrelated.status).toBe(201);
+      expect(unrelated.body.assistantMessage.abstained).toBe(true);
+
+      await created.ingestionWorker.stop();
+    });
   });
 });

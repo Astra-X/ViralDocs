@@ -499,6 +499,54 @@ describe('ViralDocs End-to-End Security, Ingestion, Versioning & RAG Suite', () 
       expect(validated.citations[0].pageNumber).toBe(2);
     });
 
+    it('preserves verified reference citations on partial-evidence abstentions while keeping empty citations on pure refusals', () => {
+      const paymentChunk: RetrievedChunk = {
+        chunkId: 'chunk-pay-4',
+        documentId: 'doc-pay',
+        documentTitle: 'Proposal',
+        documentVersionId: 'ver-pay',
+        versionNumber: 1,
+        sourceFilename: 'proposal.pdf',
+        pageNumber: 4,
+        chunkIndex: 7,
+        content:
+          'Installment 1 – Pre-Production: Rs 20,871 payable before project commencement.',
+        tokenCount: 16,
+        isTable: false,
+        semanticScore: 0.42,
+        lexicalScore: 0.3,
+        similarityScore: 0.42,
+      };
+
+      // Case 1: LLM abstained with citations: [] even though answer cited partial facts from the chunk
+      const fallbackCited = validateCitationsAgainstChunks(
+        {
+          answer:
+            'I cannot answer what all payments are. The evidence only shows Installment 1 – Pre-Production: Rs 20,871, payable before project commencement.',
+          abstained: true,
+          citations: [],
+        },
+        [paymentChunk]
+      );
+      expect(fallbackCited.abstained).toBe(true);
+      expect(fallbackCited.citations).toHaveLength(1);
+      expect(fallbackCited.citations[0].chunkId).toBe('chunk-pay-4');
+      expect(fallbackCited.citations[0].pageNumber).toBe(4);
+
+      // Case 2: Pure refusal with no referenced document facts keeps citations empty
+      const pureRefusal = validateCitationsAgainstChunks(
+        {
+          answer:
+            'I cannot reliably answer this question from your uploaded documents because no sufficiently relevant supporting evidence was found.',
+          abstained: true,
+          citations: [],
+        },
+        [paymentChunk]
+      );
+      expect(pureRefusal.abstained).toBe(true);
+      expect(pureRefusal.citations).toHaveLength(0);
+    });
+
     it('permanently deletes documents, stored files, chunks, and embeddings idempotently', async () => {
       const beforeVersions = await withSystemDb((tx) =>
         tx.documentVersion.findMany({

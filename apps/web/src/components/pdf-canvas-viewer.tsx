@@ -9,6 +9,8 @@ interface PdfCanvasViewerProps {
   onPageChange: (page: number) => void;
   onNumPagesDetected?: (numPages: number) => void;
   highlightExcerpt?: string;
+  initialScale?: number;
+  compact?: boolean;
 }
 
 export function PdfCanvasViewer({
@@ -17,11 +19,13 @@ export function PdfCanvasViewer({
   onPageChange,
   onNumPagesDetected,
   highlightExcerpt,
+  initialScale = 1.2,
+  compact = false,
 }: PdfCanvasViewerProps) {
   const canvasRef = useRef<HTMLCanvasElement | null>(null);
   const [pdfDoc, setPdfDoc] = useState<unknown>(null);
   const [numPages, setNumPages] = useState(1);
-  const [scale, setScale] = useState(1.2);
+  const [scale, setScale] = useState(initialScale);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState<string | null>(null);
   const [pageMatchedExcerpt, setPageMatchedExcerpt] = useState(false);
@@ -162,35 +166,39 @@ export function PdfCanvasViewer({
 
   if (loading) {
     return (
-      <div className="h-[600px] flex items-center justify-center bg-white border border-[#E4EAE6] rounded-xl text-sm text-[#77837D]">
-        Loading PDF viewer...
+      <div
+        className={`${
+          compact ? 'h-[320px]' : 'h-[600px]'
+        } flex items-center justify-center portal-card text-sm text-[#5F716A]`}
+      >
+        Loading PDF preview...
       </div>
     );
   }
 
   if (error) {
     return (
-      <div className="p-6 bg-red-50 border border-red-200 rounded-xl text-sm text-red-800">
+      <div className="p-6 bg-red-50 border border-red-200 rounded-2xl text-sm text-red-800">
         {error}
       </div>
     );
   }
 
   return (
-    <div className="bg-white border border-[#E4EAE6] rounded-xl overflow-hidden flex flex-col">
+    <div className="portal-card overflow-hidden flex flex-col">
       {/* Toolbar */}
-      <div className="px-4 py-2.5 border-b border-[#E4EAE6] bg-[#F7F9F7] flex flex-wrap items-center justify-between gap-3">
+      <div className="px-4 py-3 border-b border-[#DCE4DF] bg-[#F8FAF9] flex flex-wrap items-center justify-between gap-3">
         <div className="flex items-center gap-2">
           <button
             type="button"
             disabled={pageNumber <= 1}
             onClick={() => onPageChange(Math.max(1, pageNumber - 1))}
             aria-label="Previous page"
-            className="p-1.5 rounded border border-[#E4EAE6] bg-white disabled:opacity-40"
+            className="p-1.5 rounded-lg border border-[#DCE4DF] bg-white hover:border-[#073B2F] disabled:opacity-40 transition-colors"
           >
             <ChevronLeft className="h-4 w-4" />
           </button>
-          <span className="text-xs font-medium px-2">
+          <span className="text-xs font-semibold px-2 text-[#13251F]">
             Page {pageNumber} of {numPages}
           </span>
           <button
@@ -198,7 +206,7 @@ export function PdfCanvasViewer({
             disabled={pageNumber >= numPages}
             onClick={() => onPageChange(Math.min(numPages, pageNumber + 1))}
             aria-label="Next page"
-            className="p-1.5 rounded border border-[#E4EAE6] bg-white disabled:opacity-40"
+            className="p-1.5 rounded-lg border border-[#DCE4DF] bg-white hover:border-[#073B2F] disabled:opacity-40 transition-colors"
           >
             <ChevronRight className="h-4 w-4" />
           </button>
@@ -206,7 +214,7 @@ export function PdfCanvasViewer({
 
         <div className="flex items-center gap-2">
           {highlightExcerpt && pageMatchedExcerpt && (
-            <span className="px-2.5 py-1 rounded bg-[#EBF2EE] text-[#073B2F] text-[11px] font-medium">
+            <span className="px-2.5 py-1 rounded-full bg-[#E8F1EC] border border-[#C1D8CB] text-[#073B2F] text-[11px] font-semibold">
               Cited text verified on this page
             </span>
           )}
@@ -214,18 +222,18 @@ export function PdfCanvasViewer({
             type="button"
             onClick={() => setScale((s) => Math.max(0.6, +(s - 0.15).toFixed(2)))}
             aria-label="Zoom out"
-            className="p-1.5 rounded border border-[#E4EAE6] bg-white"
+            className="p-1.5 rounded-lg border border-[#DCE4DF] bg-white hover:border-[#073B2F] transition-colors"
           >
             <ZoomOut className="h-4 w-4" />
           </button>
-          <span className="text-xs text-[#77837D] w-12 text-center">
+          <span className="text-xs font-mono text-[#5F716A] w-12 text-center">
             {Math.round(scale * 100)}%
           </span>
           <button
             type="button"
             onClick={() => setScale((s) => Math.min(2.4, +(s + 0.15).toFixed(2)))}
             aria-label="Zoom in"
-            className="p-1.5 rounded border border-[#E4EAE6] bg-white"
+            className="p-1.5 rounded-lg border border-[#DCE4DF] bg-white hover:border-[#073B2F] transition-colors"
           >
             <ZoomIn className="h-4 w-4" />
           </button>
@@ -233,10 +241,14 @@ export function PdfCanvasViewer({
       </div>
 
       {/* Canvas Container */}
-      <div className="p-6 bg-[#ECEFEF] overflow-auto max-h-[75vh] flex justify-center">
+      <div
+        className={`${
+          compact ? 'p-3.5 max-h-[460px]' : 'p-6 max-h-[75vh]'
+        } bg-[#E9EFEC] overflow-auto flex justify-center`}
+      >
         <canvas
           ref={canvasRef}
-          className="bg-white shadow-sm border border-[#D8E0DB]"
+          className="bg-white shadow-md border border-[#CFD9D3] rounded"
         />
       </div>
     </div>

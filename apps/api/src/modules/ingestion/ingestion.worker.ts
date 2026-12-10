@@ -22,7 +22,9 @@ export class IngestionWorker implements IngestionTrigger {
   private timer: NodeJS.Timeout | null = null;
   private running = false;
   private stopped = true;
+  private stopRequested = false;
   private wakeRequested = false;
+  private reconciledEmbeddings = false;
 
   constructor(
     private readonly storage: StorageProvider,
@@ -32,6 +34,7 @@ export class IngestionWorker implements IngestionTrigger {
   start(): void {
     if (!this.stopped) return;
     this.stopped = false;
+    this.stopRequested = false;
     this.scheduleNext(100);
     logger.info('Background ingestion worker started', {
       workerId: this.workerId,
@@ -41,6 +44,7 @@ export class IngestionWorker implements IngestionTrigger {
 
   async stop(): Promise<void> {
     this.stopped = true;
+    this.stopRequested = true;
     if (this.timer) {
       clearTimeout(this.timer);
       this.timer = null;
@@ -78,6 +82,12 @@ export class IngestionWorker implements IngestionTrigger {
     if (this.stopped || this.running) return;
     this.running = true;
     try {
+      if (!this.reconciledEmbeddings) {
+        const reconciledAll = await this.reconcileStaleEmbeddings();
+        if (reconciledAll) {
+          this.reconciledEmbeddings = true;
+        }
+      }
       let processedAny = false;
       do {
         this.wakeRequested = false;
@@ -166,7 +176,12 @@ export class IngestionWorker implements IngestionTrigger {
           const chunk = chunks[i];
           const vectorLiteral = formatPgVectorLiteral(embeddings[i]);
           const chunkId = crypto.randomUUID();
-          const metadataJson = JSON.stringify(chunk.extractionMetadata);
+          const metadataJson = JSON.stringify({
+            ...chunk.extractionMetadata,
+            embeddingProvider: this.embeddingProvider.providerName,
+            embeddingModel: this.embeddingProvider.model,
+            embeddingDimensions: this.embeddingProvider.dimensions,
+          });
 
           await tx.$executeRaw`
             INSERT INTO "document_chunks" (
@@ -369,6 +384,125 @@ export class IngestionWorker implements IngestionTrigger {
         maxAttempts: job.max_attempts,
       };
     });
+  }
+
+  /**
+   * Re-embeds active READY document versions whose stored chunks were indexed
+   * with a different embedding provider, model, or dimensionality (or before
+   * embedding metadata tracking existed).
+   */
+  async reconcileStaleEmbeddings(): Promise<boolean> {
+    const providerName = this.embeddingProvider.providerName;
+    const model = this.embeddingProvider.model;
+    const dimensions = String(this.embeddingProvider.dimensions);
+
+    try {
+      const staleVersions = await withSystemDb((tx) =>
+        tx.$queryRaw<
+          Array<{
+            version_id: string;
+            document_id: string;
+            user_id: string;
+          }>
+        >`
+          SELECT DISTINCT
+            v."id"::text AS version_id,
+            v."document_id"::text AS document_id,
+            v."user_id"::text AS user_id
+          FROM "document_versions" v
+          INNER JOIN "documents" d ON d."current_version_id" = v."id"
+          INNER JOIN "document_chunks" c ON c."document_version_id" = v."id"
+          WHERE v."is_active" = true
+            AND v."status" = 'READY'
+            AND (
+              COALESCE(c."extraction_metadata"->>'embeddingProvider', '') <> ${providerName}
+              OR COALESCE(c."extraction_metadata"->>'embeddingModel', '') <> ${model}
+              OR COALESCE(c."extraction_metadata"->>'embeddingDimensions', '') <> ${dimensions}
+            )
+        `
+      );
+
+      if (staleVersions.length === 0) {
+        return true;
+      }
+
+      logger.info('Detected active document versions with stale embeddings; re-indexing', {
+        count: staleVersions.length,
+        embeddingProvider: providerName,
+        embeddingModel: model,
+        embeddingDimensions: this.embeddingProvider.dimensions,
+      });
+
+      let allSucceeded = true;
+
+      for (const ver of staleVersions) {
+        if (this.stopRequested) return false;
+        try {
+          const chunks = await withSystemDb((tx) =>
+            tx.$queryRaw<
+              Array<{
+                id: string;
+                content: string;
+                extraction_metadata: Record<string, unknown>;
+              }>
+            >`
+              SELECT "id"::text AS id, "content", "extraction_metadata"
+              FROM "document_chunks"
+              WHERE "document_version_id" = ${ver.version_id}::uuid
+              ORDER BY "chunk_index" ASC
+            `
+          );
+
+          if (chunks.length === 0) continue;
+
+          const embeddings = await embedTextsWithConcurrency(
+            this.embeddingProvider,
+            chunks.map((c) => c.content)
+          );
+
+          await withSystemDb(async (tx) => {
+            for (let i = 0; i < chunks.length; i++) {
+              const vectorLiteral = formatPgVectorLiteral(embeddings[i]);
+              const nextMeta = JSON.stringify({
+                ...(chunks[i].extraction_metadata ?? {}),
+                embeddingProvider: providerName,
+                embeddingModel: model,
+                embeddingDimensions: this.embeddingProvider.dimensions,
+              });
+              await tx.$executeRaw`
+                UPDATE "document_chunks"
+                SET "embedding" = ${vectorLiteral}::vector,
+                    "extraction_metadata" = ${nextMeta}::jsonb
+                WHERE "id" = ${chunks[i].id}::uuid
+              `;
+            }
+          });
+
+          logger.info('Re-embedded document version chunks for current model', {
+            userId: ver.user_id,
+            documentId: ver.document_id,
+            documentVersionId: ver.version_id,
+            chunkCount: chunks.length,
+            embeddingModel: model,
+          });
+        } catch (err) {
+          allSucceeded = false;
+          logger.error('Failed to re-embed stale document version', {
+            userId: ver.user_id,
+            documentId: ver.document_id,
+            documentVersionId: ver.version_id,
+            errorMessage: err instanceof Error ? err.message : String(err),
+          });
+        }
+      }
+
+      return allSucceeded;
+    } catch (err) {
+      logger.warn('Failed to scan for stale document embeddings', {
+        errorMessage: err instanceof Error ? err.message : String(err),
+      });
+      return false;
+    }
   }
 
   /**

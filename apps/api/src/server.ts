@@ -32,9 +32,13 @@ async function bootstrap(): Promise<void> {
     });
   });
 
+  let shuttingDown = false;
   const shutdown = async (signal: string) => {
+    if (shuttingDown) return;
+    shuttingDown = true;
     logger.info('Shutting down ViralDocs API gracefully', { signal });
     server.close();
+    server.closeAllConnections?.();
     await ingestionWorker.stop();
     await disconnectPrisma();
     if (embeddedPg) {
@@ -52,8 +56,14 @@ async function bootstrap(): Promise<void> {
 }
 
 bootstrap().catch((err) => {
+  const errorMessage =
+    err instanceof Error
+      ? err.message
+      : typeof err === 'object' && err !== null
+        ? JSON.stringify(err)
+        : String(err);
   logger.error('Failed to start ViralDocs API server', {
-    errorMessage: err instanceof Error ? err.message : String(err),
+    errorMessage,
   });
   process.exit(1);
 });

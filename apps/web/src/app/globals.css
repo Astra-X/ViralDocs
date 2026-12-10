@@ -3,13 +3,16 @@
 @tailwind utilities;
 
 :root {
-  --bg: #F7F9F7;
+  --bg: #F4F7F5;
   --surface: #FFFFFF;
+  --surface-muted: #F8FAF9;
   --primary: #073B2F;
-  --primary-dark: #05251E;
-  --text: #172B25;
-  --muted: #77837D;
-  --border: #E4EAE6;
+  --primary-hover: #052920;
+  --primary-soft: #E8F1EC;
+  --accent: #0E6B53;
+  --text: #13251F;
+  --muted: #5F716A;
+  --border: #DCE4DF;
 }
 
 html,
@@ -18,6 +21,15 @@ body {
   color: var(--text);
   font-feature-settings: "cv02", "cv03", "cv04", "cv11";
   -webkit-font-smoothing: antialiased;
+}
+
+@layer utilities {
+  .portal-card {
+    @apply bg-white border border-[#DCE4DF] rounded-2xl shadow-[0_1px_2px_rgba(7,59,47,0.04)];
+  }
+  .portal-input {
+    @apply w-full px-3.5 py-2.5 rounded-xl bg-white border border-[#DCE4DF] text-sm text-[#13251F] placeholder:text-[#8A9A93] transition-all focus:outline-none focus:border-[#073B2F] focus:ring-2 focus:ring-[#073B2F]/10;
+  }
 }
 
 /* Subtle scrollbar for sidebars and source panels */
@@ -31,10 +43,10 @@ body {
 }
 
 ::-webkit-scrollbar-thumb {
-  background: #d2dcd6;
-  border-radius: 3px;
+  background: #CCD7D0;
+  border-radius: 9999px;
 }
 
 ::-webkit-scrollbar-thumb:hover {
-  background: #b6c4bc;
+  background: #AABAB0;
 }

@@ -1,6 +1,14 @@
 'use client';
 
-import { KeyRound, LogOut, Trash2, User } from 'lucide-react';
+import {
+  Check,
+  Copy,
+  KeyRound,
+  LogOut,
+  ShieldCheck,
+  Trash2,
+  User,
+} from 'lucide-react';
 import { useRouter } from 'next/navigation';
 import { useState, type FormEvent } from 'react';
 import { AppShell } from '@/components/app-shell';
@@ -10,6 +18,8 @@ import { api, ApiClientError } from '@/lib/api-client';
 export default function SettingsPage() {
   const { user, logout, setUser } = useAuth();
   const router = useRouter();
+
+  const [copiedId, setCopiedId] = useState(false);
 
   const [currentPassword, setCurrentPassword] = useState('');
   const [newPassword, setNewPassword] = useState('');
@@ -24,6 +34,13 @@ export default function SettingsPage() {
   const [deletingAccount, setDeletingAccount] = useState(false);
   const [dangerMsg, setDangerMsg] = useState<string | null>(null);
   const [dangerErr, setDangerErr] = useState<string | null>(null);
+
+  const handleCopyTenantId = async () => {
+    if (!user?.id) return;
+    await navigator.clipboard.writeText(user.id).catch(() => undefined);
+    setCopiedId(true);
+    setTimeout(() => setCopiedId(false), 1800);
+  };
 
   const handlePasswordSubmit = async (e: FormEvent) => {
     e.preventDefault();
@@ -100,50 +117,82 @@ export default function SettingsPage() {
 
   return (
     <AppShell>
-      <div className="max-w-3xl mx-auto px-6 py-8 space-y-6">
-        <div className="pb-5 border-b border-[#E4EAE6]">
-          <h1 className="text-2xl font-semibold tracking-tight">Settings</h1>
-          <p className="mt-1 text-sm text-[#77837D]">
-            Manage your account credentials, active session, and permanent data
-            deletion.
+      {/* Portal Header */}
+      <header className="bg-white border-b border-[#DCE4DF]">
+        <div className="max-w-4xl mx-auto px-6 py-6">
+          <div className="inline-flex items-center gap-1.5 text-[11px] font-semibold uppercase tracking-wider text-[#0E6B53]">
+            <ShieldCheck className="h-3.5 w-3.5" />
+            Workspace Administration
+          </div>
+          <h1 className="mt-1 text-2xl font-semibold tracking-tight text-[#13251F]">
+            Workspace Settings
+          </h1>
+          <p className="mt-0.5 text-sm text-[#5F716A]">
+            Manage your tenant profile, authentication credentials, and permanent data erasure.
           </p>
         </div>
+      </header>
 
+      <div className="max-w-4xl mx-auto px-6 py-8 space-y-6">
         {/* Account Info */}
-        <section className="bg-white border border-[#E4EAE6] rounded-xl p-6">
-          <div className="flex items-center justify-between">
+        <section className="portal-card overflow-hidden">
+          <div className="px-6 py-4 border-b border-[#DCE4DF] bg-[#F8FAF9] flex items-center justify-between">
             <div className="flex items-center gap-2.5">
               <User className="h-4 w-4 text-[#073B2F]" />
-              <h2 className="text-sm font-semibold">Account Information</h2>
+              <h2 className="text-sm font-semibold text-[#13251F]">
+                Tenant Identity
+              </h2>
             </div>
             <button
               type="button"
               onClick={() => void handleLogout()}
-              className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg border border-[#E4EAE6] hover:border-[#073B2F] text-xs font-medium"
+              className="inline-flex items-center gap-1.5 px-3.5 py-1.5 rounded-xl bg-white border border-[#DCE4DF] hover:border-[#073B2F] text-xs font-semibold text-[#13251F] transition-colors"
             >
               <LogOut className="h-3.5 w-3.5" />
               Sign out
             </button>
           </div>
 
-          <dl className="mt-4 grid sm:grid-cols-2 gap-4 text-sm">
-            <div>
-              <dt className="text-xs text-[#77837D]">Full name</dt>
-              <dd className="font-medium mt-0.5">{user?.name}</dd>
+          <dl className="p-6 grid sm:grid-cols-2 gap-5 text-sm">
+            <div className="p-3.5 rounded-xl bg-[#F8FAF9] border border-[#E8EEEA]">
+              <dt className="text-[11px] font-semibold uppercase tracking-wider text-[#5F716A]">
+                Full name
+              </dt>
+              <dd className="font-semibold text-[#13251F] mt-1">{user?.name}</dd>
             </div>
-            <div>
-              <dt className="text-xs text-[#77837D]">Email address</dt>
-              <dd className="font-medium mt-0.5">{user?.email}</dd>
+            <div className="p-3.5 rounded-xl bg-[#F8FAF9] border border-[#E8EEEA]">
+              <dt className="text-[11px] font-semibold uppercase tracking-wider text-[#5F716A]">
+                Email address
+              </dt>
+              <dd className="font-semibold text-[#13251F] mt-1">{user?.email}</dd>
             </div>
-            <div>
-              <dt className="text-xs text-[#77837D]">Tenant User ID</dt>
-              <dd className="font-mono text-xs mt-0.5 text-[#77837D]">
-                {user?.id}
+            <div className="p-3.5 rounded-xl bg-[#F8FAF9] border border-[#E8EEEA]">
+              <dt className="text-[11px] font-semibold uppercase tracking-wider text-[#5F716A]">
+                Tenant User ID
+              </dt>
+              <dd className="mt-1 flex items-center justify-between gap-2">
+                <span className="font-mono text-xs text-[#5F716A] truncate">
+                  {user?.id}
+                </span>
+                <button
+                  type="button"
+                  onClick={() => void handleCopyTenantId()}
+                  className="p-1 rounded-md hover:bg-white text-[#5F716A] hover:text-[#073B2F] shrink-0"
+                  title="Copy Tenant ID"
+                >
+                  {copiedId ? (
+                    <Check className="h-3.5 w-3.5 text-[#0E6B53]" />
+                  ) : (
+                    <Copy className="h-3.5 w-3.5" />
+                  )}
+                </button>
               </dd>
             </div>
-            <div>
-              <dt className="text-xs text-[#77837D]">Member since</dt>
-              <dd className="text-xs mt-0.5">
+            <div className="p-3.5 rounded-xl bg-[#F8FAF9] border border-[#E8EEEA]">
+              <dt className="text-[11px] font-semibold uppercase tracking-wider text-[#5F716A]">
+                Member since
+              </dt>
+              <dd className="text-xs font-medium text-[#13251F] mt-1.5">
                 {user?.createdAt
                   ? new Date(user.createdAt).toLocaleDateString()
                   : '—'}
@@ -152,162 +201,171 @@ export default function SettingsPage() {
           </dl>
         </section>
 
-        {/* Password management */}
-        <section className="bg-white border border-[#E4EAE6] rounded-xl p-6">
-          <div className="flex items-center gap-2.5 mb-4">
+        {/* Password Management */}
+        <section className="portal-card overflow-hidden">
+          <div className="px-6 py-4 border-b border-[#DCE4DF] bg-[#F8FAF9] flex items-center gap-2.5">
             <KeyRound className="h-4 w-4 text-[#073B2F]" />
-            <h2 className="text-sm font-semibold">Password Management</h2>
-          </div>
-
-          {passwordErr && (
-            <div className="mb-4 p-3 rounded-lg bg-red-50 border border-red-200 text-xs text-red-800">
-              {passwordErr}
-            </div>
-          )}
-          {passwordMsg && (
-            <div className="mb-4 p-3 rounded-lg bg-[#EBF2EE] border border-[#C6D9CE] text-xs text-[#073B2F]">
-              {passwordMsg}
-            </div>
-          )}
-
-          <form onSubmit={handlePasswordSubmit} className="space-y-4 max-w-md">
-            <div>
-              <label className="block text-xs font-medium mb-1">
-                Current password
-              </label>
-              <input
-                type="password"
-                required
-                value={currentPassword}
-                onChange={(e) => setCurrentPassword(e.target.value)}
-                className="w-full px-3.5 py-2 rounded-lg border border-[#E4EAE6] text-sm focus:outline-none focus:border-[#073B2F]"
-              />
-            </div>
-            <div>
-              <label className="block text-xs font-medium mb-1">
-                New password
-              </label>
-              <input
-                type="password"
-                required
-                value={newPassword}
-                onChange={(e) => setNewPassword(e.target.value)}
-                className="w-full px-3.5 py-2 rounded-lg border border-[#E4EAE6] text-sm focus:outline-none focus:border-[#073B2F]"
-              />
-            </div>
-            <div>
-              <label className="block text-xs font-medium mb-1">
-                Confirm new password
-              </label>
-              <input
-                type="password"
-                required
-                value={confirmNewPassword}
-                onChange={(e) => setConfirmNewPassword(e.target.value)}
-                className="w-full px-3.5 py-2 rounded-lg border border-[#E4EAE6] text-sm focus:outline-none focus:border-[#073B2F]"
-              />
-            </div>
-            <button
-              type="submit"
-              disabled={savingPassword}
-              className="px-4 py-2 rounded-lg bg-[#073B2F] hover:bg-[#05251E] disabled:opacity-60 text-white text-xs font-medium"
-            >
-              {savingPassword ? 'Updating...' : 'Update password'}
-            </button>
-          </form>
-        </section>
-
-        {/* Data Deletion Controls */}
-        <section className="bg-white border border-red-200 rounded-xl p-6">
-          <div className="flex items-center gap-2.5 mb-2">
-            <Trash2 className="h-4 w-4 text-red-700" />
-            <h2 className="text-sm font-semibold text-red-900">
-              Data & Account Deletion
+            <h2 className="text-sm font-semibold text-[#13251F]">
+              Security &amp; Password
             </h2>
           </div>
-          <p className="text-xs text-[#77837D] leading-relaxed">
-            Permanent deletion removes original files from private storage as well
-            as extracted text, chunks, vector embeddings, and linked citations.
-          </p>
 
-          {dangerErr && (
-            <div className="mt-4 p-3 rounded-lg bg-red-50 border border-red-200 text-xs text-red-800">
-              {dangerErr}
-            </div>
-          )}
-          {dangerMsg && (
-            <div className="mt-4 p-3 rounded-lg bg-[#EBF2EE] border border-[#C6D9CE] text-xs text-[#073B2F]">
-              {dangerMsg}
-            </div>
-          )}
-
-          <div className="mt-5 pt-5 border-t border-[#E4EAE6] flex flex-col sm:flex-row sm:items-center sm:justify-between gap-3">
-            <div>
-              <p className="text-xs font-semibold">Delete all documents</p>
-              <p className="text-xs text-[#77837D]">
-                Clears your entire document library while keeping your account.
-              </p>
-            </div>
-            {deleteAllConfirm ? (
-              <div className="flex items-center gap-2">
-                <button
-                  type="button"
-                  disabled={deletingDocs}
-                  onClick={() => void handleDeleteAllDocs()}
-                  className="px-3 py-1.5 rounded-lg bg-red-600 text-white text-xs font-medium"
-                >
-                  {deletingDocs ? 'Deleting...' : 'Confirm delete all'}
-                </button>
-                <button
-                  type="button"
-                  onClick={() => setDeleteAllConfirm(false)}
-                  className="px-3 py-1.5 rounded-lg border border-[#E4EAE6] text-xs"
-                >
-                  Cancel
-                </button>
+          <div className="p-6">
+            {passwordErr && (
+              <div className="mb-4 p-3.5 rounded-xl bg-red-50 border border-red-200 text-xs font-medium text-red-800">
+                {passwordErr}
               </div>
-            ) : (
-              <button
-                type="button"
-                onClick={() => setDeleteAllConfirm(true)}
-                className="px-3.5 py-2 rounded-lg border border-red-300 text-red-700 hover:bg-red-50 text-xs font-medium shrink-0"
-              >
-                Delete all documents
-              </button>
             )}
-          </div>
+            {passwordMsg && (
+              <div className="mb-4 p-3.5 rounded-xl bg-[#E8F1EC] border border-[#C1D8CB] text-xs font-medium text-[#073B2F]">
+                {passwordMsg}
+              </div>
+            )}
 
-          <form
-            onSubmit={handleDeleteAccount}
-            className="mt-5 pt-5 border-t border-[#E4EAE6] space-y-3"
-          >
-            <div>
-              <p className="text-xs font-semibold text-red-900">
-                Permanently delete account
-              </p>
-              <p className="text-xs text-[#77837D]">
-                Enter your password to permanently erase your account, documents,
-                and conversations.
-              </p>
-            </div>
-            <div className="flex flex-col sm:flex-row gap-2.5 max-w-md">
-              <input
-                type="password"
-                required
-                value={accountPassword}
-                onChange={(e) => setAccountPassword(e.target.value)}
-                placeholder="Confirm password"
-                className="flex-1 px-3.5 py-2 rounded-lg border border-[#E4EAE6] text-sm focus:outline-none focus:border-red-600"
-              />
+            <form onSubmit={handlePasswordSubmit} className="space-y-4 max-w-md">
+              <div>
+                <label className="block text-xs font-semibold text-[#13251F] mb-1.5">
+                  Current password
+                </label>
+                <input
+                  type="password"
+                  required
+                  value={currentPassword}
+                  onChange={(e) => setCurrentPassword(e.target.value)}
+                  className="portal-input"
+                />
+              </div>
+              <div>
+                <label className="block text-xs font-semibold text-[#13251F] mb-1.5">
+                  New password
+                </label>
+                <input
+                  type="password"
+                  required
+                  value={newPassword}
+                  onChange={(e) => setNewPassword(e.target.value)}
+                  className="portal-input"
+                />
+              </div>
+              <div>
+                <label className="block text-xs font-semibold text-[#13251F] mb-1.5">
+                  Confirm new password
+                </label>
+                <input
+                  type="password"
+                  required
+                  value={confirmNewPassword}
+                  onChange={(e) => setConfirmNewPassword(e.target.value)}
+                  className="portal-input"
+                />
+              </div>
               <button
                 type="submit"
-                disabled={deletingAccount || !accountPassword}
-                className="px-4 py-2 rounded-lg bg-red-600 hover:bg-red-700 disabled:opacity-50 text-white text-xs font-medium"
+                disabled={savingPassword}
+                className="px-4 py-2.5 rounded-xl bg-[#073B2F] hover:bg-[#052920] disabled:opacity-60 text-white text-xs font-semibold transition-colors shadow-sm"
               >
-                {deletingAccount ? 'Erasing...' : 'Delete account'}
+                {savingPassword ? 'Updating...' : 'Update password'}
               </button>
+            </form>
+          </div>
+        </section>
+
+        {/* Danger Zone */}
+        <section className="portal-card border-red-200 overflow-hidden">
+          <div className="px-6 py-4 border-b border-red-200 bg-red-50/70 flex items-center gap-2.5">
+            <Trash2 className="h-4 w-4 text-red-700" />
+            <h2 className="text-sm font-semibold text-red-900">
+              Data &amp; Account Erasure
+            </h2>
+          </div>
+
+          <div className="p-6 space-y-5">
+            <p className="text-xs text-[#5F716A] leading-relaxed">
+              Permanent deletion removes original files from private storage as well
+              as extracted text, chunks, vector embeddings, and linked citations.
+            </p>
+
+            {dangerErr && (
+              <div className="p-3.5 rounded-xl bg-red-50 border border-red-200 text-xs font-medium text-red-800">
+                {dangerErr}
+              </div>
+            )}
+            {dangerMsg && (
+              <div className="p-3.5 rounded-xl bg-[#E8F1EC] border border-[#C1D8CB] text-xs font-medium text-[#073B2F]">
+                {dangerMsg}
+              </div>
+            )}
+
+            <div className="pt-4 border-t border-[#E8EEEA] flex flex-col sm:flex-row sm:items-center sm:justify-between gap-3">
+              <div>
+                <p className="text-xs font-semibold text-[#13251F]">
+                  Delete all documents
+                </p>
+                <p className="text-xs text-[#5F716A] mt-0.5">
+                  Clears your entire document library while keeping your account.
+                </p>
+              </div>
+              {deleteAllConfirm ? (
+                <div className="flex items-center gap-2">
+                  <button
+                    type="button"
+                    disabled={deletingDocs}
+                    onClick={() => void handleDeleteAllDocs()}
+                    className="px-3.5 py-2 rounded-xl bg-red-600 text-white text-xs font-semibold"
+                  >
+                    {deletingDocs ? 'Deleting...' : 'Confirm delete all'}
+                  </button>
+                  <button
+                    type="button"
+                    onClick={() => setDeleteAllConfirm(false)}
+                    className="px-3.5 py-2 rounded-xl border border-[#DCE4DF] text-xs font-semibold"
+                  >
+                    Cancel
+                  </button>
+                </div>
+              ) : (
+                <button
+                  type="button"
+                  onClick={() => setDeleteAllConfirm(true)}
+                  className="px-4 py-2 rounded-xl border border-red-300 text-red-700 hover:bg-red-50 text-xs font-semibold shrink-0 transition-colors"
+                >
+                  Delete all documents
+                </button>
+              )}
             </div>
-          </form>
+
+            <form
+              onSubmit={handleDeleteAccount}
+              className="pt-5 border-t border-[#E8EEEA] space-y-3"
+            >
+              <div>
+                <p className="text-xs font-semibold text-red-900">
+                  Permanently delete account
+                </p>
+                <p className="text-xs text-[#5F716A] mt-0.5">
+                  Enter your password to permanently erase your account, documents,
+                  and conversations.
+                </p>
+              </div>
+              <div className="flex flex-col sm:flex-row gap-2.5 max-w-md">
+                <input
+                  type="password"
+                  required
+                  value={accountPassword}
+                  onChange={(e) => setAccountPassword(e.target.value)}
+                  placeholder="Confirm password"
+                  className="portal-input flex-1 focus:border-red-600 focus:ring-red-600/10"
+                />
+                <button
+                  type="submit"
+                  disabled={deletingAccount || !accountPassword}
+                  className="px-4 py-2.5 rounded-xl bg-red-600 hover:bg-red-700 disabled:opacity-50 text-white text-xs font-semibold shrink-0 transition-colors"
+                >
+                  {deletingAccount ? 'Erasing...' : 'Delete account'}
+                </button>
+              </div>
+            </form>
+          </div>
         </section>
       </div>
     </AppShell>

@@ -79,7 +79,7 @@ const envSchema = z.object({
   LLM_TEMPERATURE: z.coerce.number().min(0).max(1).default(0.1),
 
   RAG_TOP_K: z.coerce.number().int().min(1).max(30).default(8),
-  RAG_MIN_RELEVANCE_SCORE: z.coerce.number().min(0).max(1).default(0.22),
+  RAG_MIN_RELEVANCE_SCORE: z.coerce.number().min(0).max(1).default(0.15),
   RAG_MAX_CONTEXT_TOKENS: z.coerce.number().int().min(500).max(32000).default(4500),
   RAG_HYBRID_SEMANTIC_WEIGHT: z.coerce.number().min(0).max(1).default(0.75),
   RAG_HYBRID_LEXICAL_WEIGHT: z.coerce.number().min(0).max(1).default(0.25),

@@ -155,7 +155,8 @@ export class RetrievalService {
                 AND d."current_version_id" = v."id"
                 AND c."embedding" IS NOT NULL
                 AND c."document_id" = ANY(${scopedDocIds}::uuid[])
-              ORDER BY (
+              ORDER BY GREATEST(
+                GREATEST(0.0, 1.0 - (c."embedding" <=> ${vectorLiteral}::vector)),
                 ${semanticWeight}::double precision * GREATEST(0.0, 1.0 - (c."embedding" <=> ${vectorLiteral}::vector))
                 + ${lexicalWeight}::double precision * (
                   CASE
@@ -224,7 +225,8 @@ export class RetrievalService {
                 AND v."status" = 'READY'
                 AND d."current_version_id" = v."id"
                 AND c."embedding" IS NOT NULL
-              ORDER BY (
+              ORDER BY GREATEST(
+                GREATEST(0.0, 1.0 - (c."embedding" <=> ${vectorLiteral}::vector)),
                 ${semanticWeight}::double precision * GREATEST(0.0, 1.0 - (c."embedding" <=> ${vectorLiteral}::vector))
                 + ${lexicalWeight}::double precision * (
                   CASE
@@ -258,8 +260,11 @@ export class RetrievalService {
       const semanticScore = Math.max(0, Math.min(1, Number(row.semantic_score) || 0));
       const rawLex = Math.max(0, Number(row.lexical_rank) || 0);
       const lexicalScore = rawLex > 0 ? rawLex / (rawLex + 0.25) : 0;
-      const similarityScore =
+      const hybridScore =
         semanticWeight * semanticScore + lexicalWeight * lexicalScore;
+      // Avoid penalizing pure semantic matches when exact query terms are absent (e.g. synonyms/acronyms).
+      const similarityScore =
+        lexicalScore > 0 ? Math.max(semanticScore, hybridScore) : semanticScore;
 
       return {
         chunkId: row.chunk_id,
@@ -282,6 +287,7 @@ export class RetrievalService {
     // Enforce relevance threshold and context token budget
     const relevant = scored.filter((c) => c.similarityScore >= minScore);
     const selected: RetrievedChunk[] = [];
+    const selectedIds = new Set<string>();
     let usedTokens = 0;
 
     for (const chunk of relevant) {
@@ -290,7 +296,118 @@ export class RetrievalService {
         continue;
       }
       selected.push(chunk);
+      selectedIds.add(chunk.chunkId);
       usedTokens += chunk.tokenCount;
+    }
+
+    // Expand immediate continuation chunks (chunkIndex + 1) for top relevant hits
+    // so lists/tables/sections split across page or chunk boundaries stay complete.
+    if (selected.length > 0) {
+      const scoredByVersionAndIdx = new Map<string, RetrievedChunk>();
+      for (const s of scored) {
+        scoredByVersionAndIdx.set(`${s.documentVersionId}:${s.chunkIndex}`, s);
+      }
+
+      const missingNeighbors: Array<{ versionId: string; chunkIndex: number }> = [];
+      const neighborCandidates: RetrievedChunk[] = [];
+
+      for (const anchor of selected.slice(0, 3)) {
+        const nextIdx = anchor.chunkIndex + 1;
+        const key = `${anchor.documentVersionId}:${nextIdx}`;
+        const cached = scoredByVersionAndIdx.get(key);
+        if (cached) {
+          if (!selectedIds.has(cached.chunkId)) {
+            neighborCandidates.push(cached);
+          }
+        } else {
+          missingNeighbors.push({
+            versionId: anchor.documentVersionId,
+            chunkIndex: nextIdx,
+          });
+        }
+      }
+
+      if (missingNeighbors.length > 0) {
+        const fetchedNeighbors = await withTenantDb(options.userId, async (tx) => {
+          const out: RetrievedChunk[] = [];
+          for (const target of missingNeighbors) {
+            const rowsFound = await tx.$queryRaw<
+              Array<{
+                chunk_id: string;
+                document_id: string;
+                document_title: string;
+                document_version_id: string;
+                version_number: number;
+                source_filename: string;
+                page_number: number;
+                chunk_index: number;
+                content: string;
+                token_count: number;
+                is_table: boolean;
+                semantic_score: number;
+              }>
+            >`
+              SELECT
+                c."id"::text AS chunk_id,
+                c."document_id"::text AS document_id,
+                d."title" AS document_title,
+                c."document_version_id"::text AS document_version_id,
+                v."version_number" AS version_number,
+                c."source_filename" AS source_filename,
+                c."page_number" AS page_number,
+                c."chunk_index" AS chunk_index,
+                c."content" AS content,
+                c."token_count" AS token_count,
+                c."is_table" AS is_table,
+                GREATEST(0.0, 1.0 - (c."embedding" <=> ${vectorLiteral}::vector))::double precision AS semantic_score
+              FROM "document_chunks" c
+              INNER JOIN "document_versions" v
+                ON v."id" = c."document_version_id"
+              INNER JOIN "documents" d
+                ON d."id" = c."document_id"
+              WHERE c."user_id" = ${options.userId}::uuid
+                AND d."user_id" = ${options.userId}::uuid
+                AND v."user_id" = ${options.userId}::uuid
+                AND v."is_active" = true
+                AND v."status" = 'READY'
+                AND d."current_version_id" = v."id"
+                AND c."document_version_id" = ${target.versionId}::uuid
+                AND c."chunk_index" = ${target.chunkIndex}
+              LIMIT 1
+            `;
+            for (const row of rowsFound) {
+              const sem = Math.max(0, Math.min(1, Number(row.semantic_score) || 0));
+              out.push({
+                chunkId: row.chunk_id,
+                documentId: row.document_id,
+                documentTitle: row.document_title,
+                documentVersionId: row.document_version_id,
+                versionNumber: row.version_number,
+                sourceFilename: row.source_filename,
+                pageNumber: row.page_number,
+                chunkIndex: row.chunk_index,
+                content: row.content,
+                tokenCount: row.token_count,
+                isTable: row.is_table,
+                semanticScore: sem,
+                lexicalScore: 0,
+                similarityScore: sem,
+              });
+            }
+          }
+          return out;
+        });
+
+        neighborCandidates.push(...fetchedNeighbors);
+      }
+
+      for (const neighbor of neighborCandidates) {
+        if (selectedIds.has(neighbor.chunkId)) continue;
+        if (usedTokens + neighbor.tokenCount > maxContextTokens) continue;
+        selected.push(neighbor);
+        selectedIds.add(neighbor.chunkId);
+        usedTokens += neighbor.tokenCount;
+      }
     }
 
     return {

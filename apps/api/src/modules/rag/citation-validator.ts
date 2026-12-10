@@ -65,10 +65,73 @@ function resolveGroundedExcerpt(
   return bestSentence.slice(0, 500);
 }
 
+const ABSTENTION_BOILERPLATE_TERMS = new Set([
+  'cannot', 'reliably', 'answer', 'question', 'uploaded', 'document',
+  'documents', 'supplied', 'because', 'sufficient', 'sufficiently',
+  'relevant', 'supporting', 'evidence', 'found', 'missing', 'information',
+  'only', 'shows', 'chunk', 'chunks', 'passages', 'details', 'unable',
+  'present', 'provided', 'context', 'available', 'verify', 'verified',
+]);
+
+function extractDistinctiveTerms(text: string): string[] {
+  const tokens = text
+    .toLowerCase()
+    .replace(/[^a-z0-9\s]/g, ' ')
+    .split(/\s+/)
+    .filter(
+      (t) =>
+        t.length >= 3 &&
+        !ABSTENTION_BOILERPLATE_TERMS.has(t)
+    );
+  return [...new Set(tokens)];
+}
+
+function findOverlappingFallbackCitations(
+  answer: string,
+  retrievedChunks: RetrievedChunk[]
+): ValidatedCitation[] {
+  const answerTerms = extractDistinctiveTerms(answer);
+  if (answerTerms.length < 2) return [];
+
+  const matched: Array<{ chunk: RetrievedChunk; hits: number }> = [];
+  for (const chunk of retrievedChunks) {
+    const lowerContent = chunk.content.toLowerCase();
+    let hits = 0;
+    for (const term of answerTerms) {
+      if (lowerContent.includes(term)) {
+        hits += 1;
+      }
+    }
+    if (hits >= 2) {
+      matched.push({ chunk, hits });
+    }
+  }
+
+  matched.sort(
+    (a, b) =>
+      b.hits - a.hits || b.chunk.similarityScore - a.chunk.similarityScore
+  );
+
+  return matched.slice(0, 3).map((item, idx) => ({
+    citationIndex: idx + 1,
+    chunkId: item.chunk.chunkId,
+    documentId: item.chunk.documentId,
+    documentTitle: item.chunk.documentTitle,
+    documentVersionId: item.chunk.documentVersionId,
+    versionNumber: item.chunk.versionNumber,
+    pageNumber: item.chunk.pageNumber,
+    chunkIndex: item.chunk.chunkIndex,
+    excerpt: resolveGroundedExcerpt(answer, item.chunk.content),
+    similarityScore: item.chunk.similarityScore,
+  }));
+}
+
 /**
  * Verifies every citation returned by the LLM against the actual retrieved chunks.
  * - Drops any citation referencing a non-retrieved chunkId or mismatched documentId.
  * - Binds authoritative documentId, versionId, pageNumber, and similarityScore from DB chunks.
+ * - Preserves verified reference citations even on partial-evidence abstentions when the
+ *   answer cites or references facts from retrieved chunks.
  * - Forces abstention if a non-abstained answer has zero valid citations.
  */
 export function validateCitationsAgainstChunks(
@@ -79,14 +142,6 @@ export function validateCitationsAgainstChunks(
     return {
       answer:
         'I cannot reliably answer this question from the uploaded documents because no sufficiently relevant evidence was found.',
-      abstained: true,
-      citations: [],
-    };
-  }
-
-  if (llmResponse.abstained) {
-    return {
-      answer: llmResponse.answer.trim(),
       abstained: true,
       citations: [],
     };
@@ -130,6 +185,20 @@ export function validateCitationsAgainstChunks(
       excerpt: resolveGroundedExcerpt(claim.excerpt, authoritativeChunk.content),
       similarityScore: authoritativeChunk.similarityScore,
     });
+  }
+
+  if (llmResponse.abstained) {
+    const answerText = llmResponse.answer.trim();
+    const citations =
+      validated.length > 0
+        ? validated
+        : findOverlappingFallbackCitations(answerText, retrievedChunks);
+
+    return {
+      answer: answerText,
+      abstained: true,
+      citations,
+    };
   }
 
   if (validated.length === 0) {

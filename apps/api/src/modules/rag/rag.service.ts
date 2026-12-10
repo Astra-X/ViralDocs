@@ -14,6 +14,27 @@ export interface AskRagInput {
   history?: ChatHistoryTurn[];
 }
 
+const PURE_GREETING_PATTERN =
+  /^(?:hey|hi|hello|hiya|yo|howdy|greetings|good\s+(?:morning|afternoon|evening)|how\s+are\s+you|what'?s\s+up|sup)(?:\s+(?:there|everyone|team|viraldocs|assistant|bot))?[\s!.,?]*$/i;
+
+const PURE_THANKS_OR_FAREWELL_PATTERN =
+  /^(?:thanks(?:\s+a\s+lot|\s+so\s+much)?|thank\s+you(?:\s+very\s+much)?|ty|cheers|bye|goodbye|see\s+you)[\s!.,?]*$/i;
+
+function matchConversationalMessage(question: string): string | null {
+  const trimmed = question.trim();
+  if (!trimmed) return null;
+
+  if (PURE_THANKS_OR_FAREWELL_PATTERN.test(trimmed)) {
+    return "You're welcome! Let me know if you have any other questions about your uploaded documents.";
+  }
+
+  if (PURE_GREETING_PATTERN.test(trimmed)) {
+    return "Hello! I'm ViralDocs, your document-grounded assistant. Ask me any question about your uploaded documents and I'll answer with verifiable page citations.";
+  }
+
+  return null;
+}
+
 export class RagService {
   constructor(
     private readonly retrievalService: RetrievalService,
@@ -21,6 +42,15 @@ export class RagService {
   ) {}
 
   async answerQuestion(input: AskRagInput): Promise<ValidatedAnswerResult> {
+    const conversationalReply = matchConversationalMessage(input.question);
+    if (conversationalReply) {
+      return {
+        answer: conversationalReply,
+        abstained: false,
+        citations: [],
+      };
+    }
+
     const retrieval = await this.retrievalService.retrieve({
       userId: input.userId,
       query: input.question,

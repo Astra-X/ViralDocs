@@ -12,6 +12,7 @@ import {
   Pencil,
   RefreshCw,
   Search,
+  ShieldCheck,
   Trash2,
   UploadCloud,
   X,
@@ -32,22 +33,22 @@ function formatBytes(bytes: number): string {
 function StatusPill({ status }: { status: string }) {
   if (status === 'READY') {
     return (
-      <span className="inline-flex items-center gap-1 px-2 py-0.5 rounded bg-[#EBF2EE] text-[#073B2F] text-xs font-medium">
-        <CheckCircle2 className="h-3 w-3" />
+      <span className="inline-flex items-center gap-1.5 px-2.5 py-0.5 rounded-full bg-[#E8F1EC] border border-[#CBE0D4] text-[#073B2F] text-[11px] font-semibold">
+        <CheckCircle2 className="h-3 w-3 text-[#0E6B53]" />
         READY
       </span>
     );
   }
   if (status === 'FAILED') {
     return (
-      <span className="inline-flex items-center gap-1 px-2 py-0.5 rounded bg-red-50 text-red-700 text-xs font-medium">
+      <span className="inline-flex items-center gap-1.5 px-2.5 py-0.5 rounded-full bg-red-50 border border-red-200 text-red-700 text-[11px] font-semibold">
         <AlertCircle className="h-3 w-3" />
         FAILED
       </span>
     );
   }
   return (
-    <span className="inline-flex items-center gap-1 px-2 py-0.5 rounded bg-amber-50 text-amber-800 text-xs font-medium">
+    <span className="inline-flex items-center gap-1.5 px-2.5 py-0.5 rounded-full bg-amber-50 border border-amber-200 text-amber-800 text-[11px] font-semibold">
       <Clock className="h-3 w-3 animate-pulse" />
       {status}
     </span>
@@ -72,7 +73,6 @@ export default function DocumentsPage() {
   const [error, setError] = useState<string | null>(null);
   const [notice, setNotice] = useState<string | null>(null);
 
-  // Modals / Drawers
   const [historyDoc, setHistoryDoc] = useState<DocumentDetailDTO | null>(null);
   const [replaceTargetId, setReplaceTargetId] = useState<string | null>(null);
   const [deleteTarget, setDeleteTarget] = useState<DocumentDTO | null>(null);
@@ -107,7 +107,6 @@ export default function DocumentsPage() {
     void loadDocuments();
   }, [authLoading, user, loadDocuments]);
 
-  // Auto-poll while any document is uploading/processing
   useEffect(() => {
     const hasPending = docs.some(
       (d) =>
@@ -274,15 +273,19 @@ export default function DocumentsPage() {
 
   return (
     <AppShell>
-      <div className="max-w-6xl mx-auto px-6 py-8">
-        <div className="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-4 pb-6 border-b border-[#E4EAE6]">
+      {/* Portal Page Header */}
+      <header className="bg-white border-b border-[#DCE4DF]">
+        <div className="max-w-7xl mx-auto px-6 py-6 flex flex-col sm:flex-row sm:items-center sm:justify-between gap-4">
           <div>
-            <h1 className="text-2xl font-semibold tracking-tight">
+            <div className="inline-flex items-center gap-1.5 text-[11px] font-semibold uppercase tracking-wider text-[#0E6B53]">
+              <ShieldCheck className="h-3.5 w-3.5" />
+              Private Vault • {total} Document(s)
+            </div>
+            <h1 className="mt-1 text-2xl font-semibold tracking-tight text-[#13251F]">
               Document Library
             </h1>
-            <p className="mt-1 text-sm text-[#77837D]">
-              Upload PDF and DOCX documents, track ingestion, and manage version
-              history.
+            <p className="mt-0.5 text-sm text-[#5F716A]">
+              Ingest PDF and DOCX files, inspect page extractions, and control active versions.
             </p>
           </div>
           <div>
@@ -305,15 +308,17 @@ export default function DocumentsPage() {
               type="button"
               onClick={() => uploadInputRef.current?.click()}
               disabled={uploading}
-              className="inline-flex items-center gap-2 px-4 py-2 rounded-lg bg-[#073B2F] hover:bg-[#05251E] disabled:opacity-60 text-white text-sm font-medium transition-colors"
+              className="inline-flex items-center gap-2 px-4 py-2.5 rounded-xl bg-[#073B2F] hover:bg-[#052920] disabled:opacity-60 text-white text-sm font-semibold transition-colors shadow-sm"
             >
               <UploadCloud className="h-4 w-4" />
               {uploading ? 'Uploading...' : 'Upload PDF / DOCX'}
             </button>
           </div>
         </div>
+      </header>
 
-        {/* Drag and drop zone */}
+      <div className="max-w-7xl mx-auto px-6 py-8 space-y-6">
+        {/* Dropzone */}
         <div
           onDragOver={(e) => {
             e.preventDefault();
@@ -329,36 +334,38 @@ export default function DocumentsPage() {
               uploadInputRef.current?.click();
             }
           }}
-          className={`mt-6 border border-dashed rounded-xl p-6 text-center cursor-pointer transition-colors ${
+          className={`border-2 border-dashed rounded-2xl p-6 text-center cursor-pointer transition-all ${
             dragging
-              ? 'border-[#073B2F] bg-[#EBF2EE]'
-              : 'border-[#C9D5CE] bg-white hover:border-[#073B2F]'
+              ? 'border-[#073B2F] bg-[#E8F1EC] scale-[0.995]'
+              : 'border-[#C6D3CB] bg-white hover:border-[#073B2F] hover:bg-[#F8FAF9]'
           }`}
         >
-          <UploadCloud className="h-6 w-6 text-[#073B2F] mx-auto mb-2" />
-          <p className="text-sm font-medium">
+          <div className="h-11 w-11 rounded-2xl bg-[#E8F1EC] text-[#073B2F] flex items-center justify-center mx-auto mb-3">
+            <UploadCloud className="h-5 w-5" />
+          </div>
+          <p className="text-sm font-semibold text-[#13251F]">
             Drag and drop PDF or DOCX files here, or click to browse
           </p>
-          <p className="text-xs text-[#77837D] mt-1">
-            Private encrypted storage • Signature-verified • Up to 25 MB per file
+          <p className="text-xs text-[#5F716A] mt-1">
+            Signature-verified ingestion • Private tenant storage • Up to 25 MB per file
           </p>
         </div>
 
         {error && (
-          <div className="mt-4 p-3.5 rounded-lg bg-red-50 border border-red-200 text-xs text-red-800">
+          <div className="p-4 rounded-xl bg-red-50 border border-red-200 text-xs font-medium text-red-800">
             {error}
           </div>
         )}
         {notice && (
-          <div className="mt-4 p-3.5 rounded-lg bg-[#EBF2EE] border border-[#C6D9CE] text-xs text-[#073B2F]">
+          <div className="p-4 rounded-xl bg-[#E8F1EC] border border-[#C1D8CB] text-xs font-medium text-[#073B2F]">
             {notice}
           </div>
         )}
 
-        {/* Filter toolbar */}
-        <div className="mt-6 flex flex-col sm:flex-row gap-3 items-stretch sm:items-center justify-between">
-          <div className="relative flex-1 max-w-sm">
-            <Search className="h-4 w-4 text-[#77837D] absolute left-3 top-1/2 -translate-y-1/2" />
+        {/* Filter Toolbar */}
+        <div className="flex flex-col sm:flex-row gap-3 items-stretch sm:items-center justify-between">
+          <div className="relative flex-1 max-w-md">
+            <Search className="h-4 w-4 text-[#5F716A] absolute left-3.5 top-1/2 -translate-y-1/2" />
             <input
               type="text"
               value={search}
@@ -366,12 +373,12 @@ export default function DocumentsPage() {
                 setPage(1);
                 setSearch(e.target.value);
               }}
-              placeholder="Search documents..."
-              className="w-full pl-9 pr-3 py-2 rounded-lg bg-white border border-[#E4EAE6] text-sm focus:outline-none focus:border-[#073B2F]"
+              placeholder="Search documents by title or filename..."
+              className="portal-input pl-10"
             />
           </div>
 
-          <div className="flex items-center gap-2">
+          <div className="flex items-center gap-2.5">
             <select
               value={statusFilter}
               onChange={(e) => {
@@ -379,7 +386,7 @@ export default function DocumentsPage() {
                 setStatusFilter(e.target.value);
               }}
               aria-label="Filter by processing status"
-              className="px-3 py-2 rounded-lg bg-white border border-[#E4EAE6] text-sm focus:outline-none focus:border-[#073B2F]"
+              className="px-3.5 py-2.5 rounded-xl bg-white border border-[#DCE4DF] text-sm font-medium text-[#13251F] focus:outline-none focus:border-[#073B2F]"
             >
               <option value="">All statuses</option>
               <option value="READY">Ready</option>
@@ -391,47 +398,54 @@ export default function DocumentsPage() {
               type="button"
               onClick={() => void loadDocuments()}
               aria-label="Refresh document list"
-              className="p-2 rounded-lg bg-white border border-[#E4EAE6] hover:border-[#073B2F] text-[#172B25]"
+              className="p-2.5 rounded-xl bg-white border border-[#DCE4DF] hover:border-[#073B2F] text-[#13251F] transition-colors"
             >
               <RefreshCw className="h-4 w-4" />
             </button>
           </div>
         </div>
 
-        {/* Document table */}
-        <div className="mt-4 bg-white border border-[#E4EAE6] rounded-xl overflow-hidden">
+        {/* Document Table */}
+        <div className="portal-card overflow-hidden">
           {loading ? (
-            <div className="p-8 text-center text-sm text-[#77837D]">
-              Loading documents...
+            <div className="p-10 text-center text-sm text-[#5F716A]">
+              Loading document library...
             </div>
           ) : docs.length === 0 ? (
-            <div className="p-10 text-center">
-              <FileText className="h-8 w-8 text-[#77837D] mx-auto mb-2" />
-              <p className="text-sm font-medium">No documents found</p>
-              <p className="text-xs text-[#77837D] mt-1">
-                Upload a PDF or DOCX file above to begin indexing.
+            <div className="p-12 text-center">
+              <div className="h-12 w-12 rounded-2xl bg-[#F4F7F5] text-[#5F716A] flex items-center justify-center mx-auto mb-3">
+                <FileText className="h-6 w-6" />
+              </div>
+              <p className="text-sm font-semibold text-[#13251F]">
+                No documents found
+              </p>
+              <p className="text-xs text-[#5F716A] mt-1">
+                Upload a PDF or DOCX above to begin indexing.
               </p>
             </div>
           ) : (
             <div className="overflow-x-auto">
               <table className="w-full text-left border-collapse">
                 <thead>
-                  <tr className="border-b border-[#E4EAE6] bg-[#F7F9F7] text-[11px] font-semibold uppercase tracking-wider text-[#77837D]">
-                    <th className="py-3 px-4">Document</th>
-                    <th className="py-3 px-4">Version</th>
-                    <th className="py-3 px-4">Status</th>
-                    <th className="py-3 px-4">Pages / Chunks</th>
-                    <th className="py-3 px-4 text-right">Actions</th>
+                  <tr className="border-b border-[#DCE4DF] bg-[#F8FAF9] text-[11px] font-semibold uppercase tracking-wider text-[#5F716A]">
+                    <th className="py-3.5 px-5">Document</th>
+                    <th className="py-3.5 px-4">Active Version</th>
+                    <th className="py-3.5 px-4">Status</th>
+                    <th className="py-3.5 px-4">Index Coverage</th>
+                    <th className="py-3.5 px-5 text-right">Actions</th>
                   </tr>
                 </thead>
-                <tbody className="divide-y divide-[#E4EAE6] text-sm">
+                <tbody className="divide-y divide-[#E8EEEA] text-sm">
                   {docs.map((doc) => {
                     const active = doc.activeVersion;
                     const latest = doc.latestVersion;
                     const display = active ?? latest;
                     return (
-                      <tr key={doc.id} className="hover:bg-[#F7F9F7]/60">
-                        <td className="py-3.5 px-4 max-w-xs">
+                      <tr
+                        key={doc.id}
+                        className="hover:bg-[#F8FAF9]/80 transition-colors"
+                      >
+                        <td className="py-4 px-5 max-w-xs">
                           {renamingId === doc.id ? (
                             <form
                               onSubmit={(e) => {
@@ -445,69 +459,82 @@ export default function DocumentsPage() {
                                 value={renameValue}
                                 onChange={(e) => setRenameValue(e.target.value)}
                                 autoFocus
-                                className="px-2 py-1 text-sm border border-[#073B2F] rounded w-48 focus:outline-none"
+                                className="px-2.5 py-1.5 text-sm border border-[#073B2F] rounded-lg w-48 focus:outline-none"
                               />
                               <button
                                 type="submit"
-                                className="px-2 py-1 text-xs rounded bg-[#073B2F] text-white"
+                                className="px-2.5 py-1.5 text-xs font-semibold rounded-lg bg-[#073B2F] text-white"
                               >
                                 Save
                               </button>
                               <button
                                 type="button"
                                 onClick={() => setRenamingId(null)}
-                                className="px-2 py-1 text-xs rounded border border-[#E4EAE6]"
+                                className="px-2.5 py-1.5 text-xs rounded-lg border border-[#DCE4DF]"
                               >
                                 Cancel
                               </button>
                             </form>
                           ) : (
-                            <div>
-                              <Link
-                                href={`/documents/${doc.id}`}
-                                className="font-medium text-[#172B25] hover:text-[#073B2F] hover:underline block truncate"
-                              >
-                                {doc.title}
-                              </Link>
-                              <p className="text-xs text-[#77837D] truncate mt-0.5">
-                                {display?.filename} •{' '}
-                                {display ? formatBytes(display.fileSize) : ''}
-                              </p>
-                              {latest?.status === 'FAILED' && latest.errorMessage && (
-                                <p className="text-[11px] text-red-700 mt-1 line-clamp-2">
-                                  Latest v{latest.versionNumber}: {latest.errorMessage}
+                            <div className="flex items-start gap-3">
+                              <div className="h-9 w-9 rounded-xl bg-[#E8F1EC] text-[#073B2F] flex items-center justify-center shrink-0 mt-0.5">
+                                <FileText className="h-4 w-4" />
+                              </div>
+                              <div className="min-w-0">
+                                <Link
+                                  href={`/documents/${doc.id}`}
+                                  className="font-semibold text-[#13251F] hover:text-[#073B2F] hover:underline block truncate"
+                                >
+                                  {doc.title}
+                                </Link>
+                                <p className="text-xs text-[#5F716A] truncate mt-0.5">
+                                  {display?.filename} •{' '}
+                                  {display ? formatBytes(display.fileSize) : ''}
                                 </p>
-                              )}
+                                {latest?.status === 'FAILED' && latest.errorMessage && (
+                                  <p className="text-[11px] text-red-700 mt-1 line-clamp-2">
+                                    v{latest.versionNumber}: {latest.errorMessage}
+                                  </p>
+                                )}
+                              </div>
                             </div>
                           )}
                         </td>
-                        <td className="py-3.5 px-4 text-xs text-[#77837D]">
+                        <td className="py-4 px-4 text-xs">
                           {active ? (
-                            <span className="font-medium text-[#172B25]">
+                            <span className="inline-flex items-center px-2 py-0.5 rounded-md bg-[#F4F7F5] border border-[#DCE4DF] font-semibold text-[#13251F]">
                               v{active.versionNumber} active
                             </span>
                           ) : (
-                            <span>v{latest?.versionNumber ?? 1}</span>
+                            <span className="text-[#5F716A]">
+                              v{latest?.versionNumber ?? 1}
+                            </span>
                           )}
                           {doc.versionCount > 1 && (
-                            <span className="block text-[11px] text-[#77837D]">
+                            <span className="block text-[11px] text-[#5F716A] mt-1">
                               {doc.versionCount} total versions
                             </span>
                           )}
                         </td>
-                        <td className="py-3.5 px-4">
+                        <td className="py-4 px-4">
                           <StatusPill status={display?.status ?? 'UPLOADED'} />
                         </td>
-                        <td className="py-3.5 px-4 text-xs text-[#77837D]">
-                          {display?.pageCount ?? '—'} pages /{' '}
-                          {display?.chunkCount ?? 0} chunks
+                        <td className="py-4 px-4 text-xs text-[#5F716A]">
+                          <span className="font-medium text-[#13251F]">
+                            {display?.pageCount ?? '—'}
+                          </span>{' '}
+                          pages •{' '}
+                          <span className="font-medium text-[#13251F]">
+                            {display?.chunkCount ?? 0}
+                          </span>{' '}
+                          chunks
                         </td>
-                        <td className="py-3.5 px-4">
+                        <td className="py-4 px-5">
                           <div className="flex items-center justify-end gap-1">
                             <Link
                               href={`/documents/${doc.id}`}
-                              title="Open viewer"
-                              className="p-1.5 rounded-md hover:bg-[#EBF2EE] text-[#172B25] hover:text-[#073B2F]"
+                              title="Open source viewer"
+                              className="p-2 rounded-lg hover:bg-[#E8F1EC] text-[#13251F] hover:text-[#073B2F] transition-colors"
                             >
                               <Eye className="h-4 w-4" />
                             </Link>
@@ -515,8 +542,8 @@ export default function DocumentsPage() {
                               type="button"
                               onClick={() => void handleAskAboutDoc(doc)}
                               disabled={!active}
-                              title="Chat with this document"
-                              className="p-1.5 rounded-md hover:bg-[#EBF2EE] disabled:opacity-40 text-[#172B25] hover:text-[#073B2F]"
+                              title="Ask AI about this document"
+                              className="p-2 rounded-lg hover:bg-[#E8F1EC] disabled:opacity-35 text-[#13251F] hover:text-[#073B2F] transition-colors"
                             >
                               <MessageSquare className="h-4 w-4" />
                             </button>
@@ -527,15 +554,15 @@ export default function DocumentsPage() {
                                 setRenameValue(doc.title);
                               }}
                               title="Rename title"
-                              className="p-1.5 rounded-md hover:bg-[#EBF2EE] text-[#172B25] hover:text-[#073B2F]"
+                              className="p-2 rounded-lg hover:bg-[#E8F1EC] text-[#13251F] hover:text-[#073B2F] transition-colors"
                             >
                               <Pencil className="h-4 w-4" />
                             </button>
                             <button
                               type="button"
                               onClick={() => handleTriggerReplace(doc.id)}
-                              title="Replace with new version"
-                              className="p-1.5 rounded-md hover:bg-[#EBF2EE] text-[#172B25] hover:text-[#073B2F]"
+                              title="Upload replacement version"
+                              className="p-2 rounded-lg hover:bg-[#E8F1EC] text-[#13251F] hover:text-[#073B2F] transition-colors"
                             >
                               <UploadCloud className="h-4 w-4" />
                             </button>
@@ -543,7 +570,7 @@ export default function DocumentsPage() {
                               type="button"
                               onClick={() => void handleOpenHistory(doc.id)}
                               title="Version history"
-                              className="p-1.5 rounded-md hover:bg-[#EBF2EE] text-[#172B25] hover:text-[#073B2F]"
+                              className="p-2 rounded-lg hover:bg-[#E8F1EC] text-[#13251F] hover:text-[#073B2F] transition-colors"
                             >
                               <History className="h-4 w-4" />
                             </button>
@@ -551,7 +578,7 @@ export default function DocumentsPage() {
                               type="button"
                               onClick={() => setDeleteTarget(doc)}
                               title="Permanently delete"
-                              className="p-1.5 rounded-md hover:bg-red-50 text-[#77837D] hover:text-red-700"
+                              className="p-2 rounded-lg hover:bg-red-50 text-[#5F716A] hover:text-red-700 transition-colors"
                             >
                               <Trash2 className="h-4 w-4" />
                             </button>
@@ -568,7 +595,7 @@ export default function DocumentsPage() {
 
         {/* Pagination */}
         {totalPages > 1 && (
-          <div className="mt-4 flex items-center justify-between text-xs text-[#77837D]">
+          <div className="flex items-center justify-between text-xs text-[#5F716A]">
             <span>
               Page {page} of {totalPages} ({total} documents)
             </span>
@@ -577,7 +604,7 @@ export default function DocumentsPage() {
                 type="button"
                 disabled={page <= 1}
                 onClick={() => setPage((p) => Math.max(1, p - 1))}
-                className="px-3 py-1.5 rounded-md bg-white border border-[#E4EAE6] disabled:opacity-40"
+                className="px-3.5 py-2 rounded-xl bg-white border border-[#DCE4DF] font-medium disabled:opacity-40"
               >
                 Previous
               </button>
@@ -585,7 +612,7 @@ export default function DocumentsPage() {
                 type="button"
                 disabled={page >= totalPages}
                 onClick={() => setPage((p) => Math.min(totalPages, p + 1))}
-                className="px-3 py-1.5 rounded-md bg-white border border-[#E4EAE6] disabled:opacity-40"
+                className="px-3.5 py-2 rounded-xl bg-white border border-[#DCE4DF] font-medium disabled:opacity-40"
               >
                 Next
               </button>
@@ -594,30 +621,29 @@ export default function DocumentsPage() {
         )}
       </div>
 
-      {/* Version history modal */}
+      {/* Version History Modal */}
       {historyDoc && (
         <div
-          className="fixed inset-0 z-40 bg-black/40 flex items-center justify-center p-4"
+          className="fixed inset-0 z-40 bg-black/45 backdrop-blur-[1px] flex items-center justify-center p-4"
           onClick={() => setHistoryDoc(null)}
         >
           <div
-            className="bg-white border border-[#E4EAE6] rounded-xl max-w-2xl w-full max-h-[85vh] flex flex-col"
+            className="portal-card max-w-2xl w-full max-h-[85vh] flex flex-col overflow-hidden shadow-xl"
             onClick={(e) => e.stopPropagation()}
           >
-            <div className="px-6 py-4 border-b border-[#E4EAE6] flex items-center justify-between">
+            <div className="px-6 py-4 border-b border-[#DCE4DF] bg-[#F8FAF9] flex items-center justify-between">
               <div>
-                <h2 className="text-base font-semibold">
+                <h2 className="text-base font-semibold text-[#13251F]">
                   Version History — {historyDoc.title}
                 </h2>
-                <p className="text-xs text-[#77837D]">
-                  Active version is highlighted. Failed replacements never disrupt
-                  the working active version.
+                <p className="text-xs text-[#5F716A] mt-0.5">
+                  Failed replacements never disrupt the active indexed version.
                 </p>
               </div>
               <button
                 type="button"
                 onClick={() => setHistoryDoc(null)}
-                className="p-1.5 rounded-md hover:bg-[#F7F9F7]"
+                className="p-1.5 rounded-lg hover:bg-white border border-transparent hover:border-[#DCE4DF]"
               >
                 <X className="h-4 w-4" />
               </button>
@@ -627,10 +653,10 @@ export default function DocumentsPage() {
               {historyDoc.versions.map((v) => (
                 <div
                   key={v.id}
-                  className={`p-4 rounded-lg border ${
+                  className={`p-4 rounded-xl border ${
                     v.isActive
-                      ? 'border-[#073B2F] bg-[#F7F9F7]'
-                      : 'border-[#E4EAE6] bg-white'
+                      ? 'border-[#073B2F] bg-[#F4F7F5]'
+                      : 'border-[#DCE4DF] bg-white'
                   }`}
                 >
                   <div className="flex items-center justify-between gap-3">
@@ -639,16 +665,16 @@ export default function DocumentsPage() {
                         v{v.versionNumber}
                       </span>
                       {v.isActive && (
-                        <span className="px-2 py-0.5 rounded bg-[#073B2F] text-white text-[11px] font-medium">
+                        <span className="px-2 py-0.5 rounded-full bg-[#073B2F] text-white text-[10px] font-semibold uppercase tracking-wider">
                           ACTIVE
                         </span>
                       )}
                       <StatusPill status={v.status} />
                     </div>
-                    <div className="flex items-center gap-2">
+                    <div className="flex items-center gap-2.5">
                       <Link
                         href={`/documents/${historyDoc.id}?versionId=${v.id}`}
-                        className="text-xs font-medium text-[#073B2F] hover:underline"
+                        className="text-xs font-semibold text-[#073B2F] hover:underline"
                       >
                         Inspect
                       </Link>
@@ -658,34 +684,34 @@ export default function DocumentsPage() {
                           onClick={() =>
                             void handleRetryVersion(historyDoc.id, v.id)
                           }
-                          className="px-2.5 py-1 rounded bg-[#073B2F] text-white text-xs font-medium"
+                          className="px-3 py-1 rounded-lg bg-[#073B2F] text-white text-xs font-semibold"
                         >
                           Retry
                         </button>
                       )}
                     </div>
                   </div>
-                  <p className="text-xs text-[#77837D] mt-1.5">
+                  <p className="text-xs text-[#5F716A] mt-2">
                     {v.filename} • {formatBytes(v.fileSize)} •{' '}
                     {v.pageCount ?? '—'} pages • {v.chunkCount} chunks
                   </p>
                   {v.unsupportedPages.length > 0 && (
-                    <p className="text-xs text-amber-800 mt-1">
+                    <p className="text-xs text-amber-800 mt-1.5">
                       Scanned/empty pages without OCR: {v.unsupportedPages.join(', ')}
                     </p>
                   )}
                   {v.errorMessage && (
-                    <p className="text-xs text-red-700 mt-1">{v.errorMessage}</p>
+                    <p className="text-xs text-red-700 mt-1.5">{v.errorMessage}</p>
                   )}
                 </div>
               ))}
             </div>
 
-            <div className="px-6 py-4 border-t border-[#E4EAE6] flex justify-end gap-3">
+            <div className="px-6 py-4 border-t border-[#DCE4DF] bg-[#F8FAF9] flex justify-end gap-3">
               <button
                 type="button"
                 onClick={() => handleTriggerReplace(historyDoc.id)}
-                className="px-4 py-2 rounded-lg bg-[#073B2F] hover:bg-[#05251E] text-white text-xs font-medium"
+                className="px-4 py-2 rounded-xl bg-[#073B2F] hover:bg-[#052920] text-white text-xs font-semibold"
               >
                 Upload new version
               </button>
@@ -694,22 +720,22 @@ export default function DocumentsPage() {
         </div>
       )}
 
-      {/* Permanent deletion confirmation modal */}
+      {/* Permanent Deletion Confirmation Modal */}
       {deleteTarget && (
         <div
-          className="fixed inset-0 z-40 bg-black/40 flex items-center justify-center p-4"
+          className="fixed inset-0 z-40 bg-black/45 backdrop-blur-[1px] flex items-center justify-center p-4"
           onClick={() => !deleting && setDeleteTarget(null)}
         >
           <div
-            className="bg-white border border-[#E4EAE6] rounded-xl max-w-md w-full p-6"
+            className="portal-card max-w-md w-full p-6 shadow-xl"
             onClick={(e) => e.stopPropagation()}
           >
-            <h2 className="text-base font-semibold text-[#172B25]">
+            <h2 className="text-base font-semibold text-[#13251F]">
               Permanently delete document?
             </h2>
-            <p className="mt-2 text-sm text-[#77837D] leading-relaxed">
-              This will permanently remove{' '}
-              <span className="font-medium text-[#172B25]">
+            <p className="mt-2 text-sm text-[#5F716A] leading-relaxed">
+              This will permanently erase{' '}
+              <span className="font-semibold text-[#13251F]">
                 {deleteTarget.title}
               </span>
               , all stored file versions, extracted text chunks, vector embeddings,
@@ -720,7 +746,7 @@ export default function DocumentsPage() {
                 type="button"
                 disabled={deleting}
                 onClick={() => setDeleteTarget(null)}
-                className="px-4 py-2 rounded-lg border border-[#E4EAE6] text-xs font-medium"
+                className="px-4 py-2 rounded-xl border border-[#DCE4DF] text-xs font-semibold text-[#13251F]"
               >
                 Cancel
               </button>
@@ -728,7 +754,7 @@ export default function DocumentsPage() {
                 type="button"
                 disabled={deleting}
                 onClick={() => void handleConfirmDelete()}
-                className="px-4 py-2 rounded-lg bg-red-600 hover:bg-red-700 disabled:opacity-60 text-white text-xs font-medium"
+                className="px-4 py-2 rounded-xl bg-red-600 hover:bg-red-700 disabled:opacity-60 text-white text-xs font-semibold"
               >
                 {deleting ? 'Deleting...' : 'Delete permanently'}
               </button>

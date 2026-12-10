@@ -10,8 +10,11 @@ import {
   CheckCircle2,
   Clock,
   FileText,
+  Layers,
   MessageSquare,
   Plus,
+  ShieldCheck,
+  Sparkles,
   Upload,
 } from 'lucide-react';
 import Link from 'next/link';
@@ -24,12 +27,14 @@ import { api, ApiClientError } from '@/lib/api-client';
 function StatusBadge({ status }: { status: string }) {
   const styles =
     status === 'READY'
-      ? 'bg-[#EBF2EE] text-[#073B2F]'
+      ? 'bg-[#E8F1EC] text-[#073B2F] border-[#CBE0D4]'
       : status === 'FAILED'
-        ? 'bg-red-50 text-red-700'
-        : 'bg-amber-50 text-amber-800';
+        ? 'bg-red-50 text-red-700 border-red-200'
+        : 'bg-amber-50 text-amber-800 border-amber-200';
   return (
-    <span className={`px-2 py-0.5 rounded text-[11px] font-medium ${styles}`}>
+    <span
+      className={`inline-flex items-center gap-1 px-2.5 py-0.5 rounded-full border text-[11px] font-semibold ${styles}`}
+    >
       {status}
     </span>
   );
@@ -119,18 +124,23 @@ export default function DashboardPage() {
 
   return (
     <AppShell>
-      <div className="max-w-6xl mx-auto px-6 py-8">
-        {/* Welcome Header */}
-        <div className="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-4 pb-6 border-b border-[#E4EAE6]">
+      {/* Top Portal Bar */}
+      <header className="bg-white border-b border-[#DCE4DF]">
+        <div className="max-w-7xl mx-auto px-6 py-6 flex flex-col sm:flex-row sm:items-center sm:justify-between gap-4">
           <div>
-            <h1 className="text-2xl font-semibold tracking-tight text-[#172B25]">
+            <div className="inline-flex items-center gap-1.5 text-[11px] font-semibold uppercase tracking-wider text-[#0E6B53]">
+              <ShieldCheck className="h-3.5 w-3.5" />
+              Workspace Overview
+            </div>
+            <h1 className="mt-1 text-2xl font-semibold tracking-tight text-[#13251F]">
               Welcome back, {user?.name.split(' ')[0]}
             </h1>
-            <p className="mt-1 text-sm text-[#77837D]">
-              Upload documents, monitor ingestion, and ask citation-verified questions.
+            <p className="mt-0.5 text-sm text-[#5F716A]">
+              Monitor ingestion health, manage indexed versions, and query your library.
             </p>
           </div>
-          <div className="flex items-center gap-3">
+
+          <div className="flex flex-wrap items-center gap-2.5">
             <input
               ref={fileInputRef}
               type="file"
@@ -142,7 +152,7 @@ export default function DashboardPage() {
               type="button"
               onClick={() => fileInputRef.current?.click()}
               disabled={uploading}
-              className="inline-flex items-center gap-2 px-4 py-2 rounded-lg bg-[#073B2F] hover:bg-[#05251E] disabled:opacity-60 text-white text-sm font-medium transition-colors"
+              className="inline-flex items-center gap-2 px-4 py-2.5 rounded-xl bg-[#073B2F] hover:bg-[#052920] disabled:opacity-60 text-white text-sm font-semibold transition-colors shadow-sm"
             >
               <Upload className="h-4 w-4" />
               {uploading ? 'Uploading...' : 'Upload document'}
@@ -150,83 +160,127 @@ export default function DashboardPage() {
             <button
               type="button"
               onClick={handleStartChat}
-              className="inline-flex items-center gap-2 px-4 py-2 rounded-lg bg-white border border-[#E4EAE6] hover:border-[#073B2F] text-sm font-medium text-[#172B25] transition-colors"
+              className="inline-flex items-center gap-2 px-4 py-2.5 rounded-xl bg-white border border-[#DCE4DF] hover:border-[#073B2F] text-sm font-semibold text-[#13251F] transition-colors"
             >
               <Plus className="h-4 w-4" />
-              New chat
+              New AI chat
             </button>
           </div>
         </div>
+      </header>
 
+      <div className="max-w-7xl mx-auto px-6 py-8 space-y-8">
         {error && (
-          <div className="mt-5 p-3.5 rounded-lg bg-red-50 border border-red-200 text-xs text-red-800">
+          <div className="p-4 rounded-xl bg-red-50 border border-red-200 text-xs font-medium text-red-800">
             {error}
           </div>
         )}
 
-        {/* Stats */}
-        <div className="mt-6 grid grid-cols-2 lg:grid-cols-4 gap-4">
-          <div className="bg-white border border-[#E4EAE6] rounded-xl p-5">
-            <div className="flex items-center justify-between text-xs text-[#77837D]">
-              <span>Total documents</span>
-              <FileText className="h-4 w-4 text-[#073B2F]" />
+        {/* KPI Cards */}
+        <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-4">
+          <div className="portal-card p-5">
+            <div className="flex items-center justify-between">
+              <span className="text-xs font-semibold text-[#5F716A]">
+                Total Documents
+              </span>
+              <div className="h-8 w-8 rounded-lg bg-[#E8F1EC] text-[#073B2F] flex items-center justify-center">
+                <FileText className="h-4 w-4" />
+              </div>
             </div>
-            <p className="mt-2 text-2xl font-semibold">
+            <p className="mt-3 text-3xl font-semibold tracking-tight text-[#13251F]">
               {loadingData ? '—' : (stats?.totalDocuments ?? 0)}
             </p>
+            <p className="mt-1 text-[11px] text-[#5F716A]">
+              Private files in tenant vault
+            </p>
           </div>
 
-          <div className="bg-white border border-[#E4EAE6] rounded-xl p-5">
-            <div className="flex items-center justify-between text-xs text-[#77837D]">
-              <span>Ready for RAG</span>
-              <CheckCircle2 className="h-4 w-4 text-[#073B2F]" />
+          <div className="portal-card p-5">
+            <div className="flex items-center justify-between">
+              <span className="text-xs font-semibold text-[#5F716A]">
+                Ready for RAG
+              </span>
+              <div className="h-8 w-8 rounded-lg bg-[#E8F1EC] text-[#0E6B53] flex items-center justify-center">
+                <CheckCircle2 className="h-4 w-4" />
+              </div>
             </div>
-            <p className="mt-2 text-2xl font-semibold">
+            <p className="mt-3 text-3xl font-semibold tracking-tight text-[#13251F]">
               {loadingData ? '—' : (stats?.readyDocuments ?? 0)}
             </p>
-          </div>
-
-          <div className="bg-white border border-[#E4EAE6] rounded-xl p-5">
-            <div className="flex items-center justify-between text-xs text-[#77837D]">
-              <span>Indexed chunks</span>
-              <Clock className="h-4 w-4 text-[#073B2F]" />
-            </div>
-            <p className="mt-2 text-2xl font-semibold">
-              {loadingData ? '—' : (stats?.totalChunks ?? 0)}
+            <p className="mt-1 text-[11px] text-[#5F716A]">
+              Active versions searchable now
             </p>
           </div>
 
-          <div className="bg-white border border-[#E4EAE6] rounded-xl p-5">
-            <div className="flex items-center justify-between text-xs text-[#77837D]">
-              <span>Conversations</span>
-              <MessageSquare className="h-4 w-4 text-[#073B2F]" />
+          <div className="portal-card p-5">
+            <div className="flex items-center justify-between">
+              <span className="text-xs font-semibold text-[#5F716A]">
+                Indexed Chunks
+              </span>
+              <div className="h-8 w-8 rounded-lg bg-[#E8F1EC] text-[#073B2F] flex items-center justify-center">
+                <Layers className="h-4 w-4" />
+              </div>
             </div>
-            <p className="mt-2 text-2xl font-semibold">
+            <p className="mt-3 text-3xl font-semibold tracking-tight text-[#13251F]">
+              {loadingData ? '—' : (stats?.totalChunks ?? 0)}
+            </p>
+            <p className="mt-1 text-[11px] text-[#5F716A]">
+              Vector &amp; full-text indexed passages
+            </p>
+          </div>
+
+          <div className="portal-card p-5">
+            <div className="flex items-center justify-between">
+              <span className="text-xs font-semibold text-[#5F716A]">
+                AI Conversations
+              </span>
+              <div className="h-8 w-8 rounded-lg bg-[#E8F1EC] text-[#073B2F] flex items-center justify-center">
+                <MessageSquare className="h-4 w-4" />
+              </div>
+            </div>
+            <p className="mt-3 text-3xl font-semibold tracking-tight text-[#13251F]">
               {loadingData ? '—' : (stats?.totalConversations ?? 0)}
+            </p>
+            <p className="mt-1 text-[11px] text-[#5F716A]">
+              {loadingData
+                ? 'Loading activity...'
+                : `${stats?.totalMessages ?? 0} total messages logged`}
             </p>
           </div>
         </div>
 
-        {/* Two-column lists */}
-        <div className="mt-8 grid lg:grid-cols-2 gap-6">
+        {/* Workspace Activity Grid */}
+        <div className="grid lg:grid-cols-2 gap-6">
           {/* Recent documents */}
-          <section className="bg-white border border-[#E4EAE6] rounded-xl">
-            <div className="px-5 py-4 border-b border-[#E4EAE6] flex items-center justify-between">
-              <h2 className="text-sm font-semibold">Recent documents</h2>
+          <section className="portal-card overflow-hidden">
+            <div className="px-6 py-4 border-b border-[#DCE4DF] bg-[#F8FAF9] flex items-center justify-between">
+              <div className="flex items-center gap-2">
+                <FileText className="h-4 w-4 text-[#073B2F]" />
+                <h2 className="text-sm font-semibold">Recent Documents</h2>
+              </div>
               <Link
                 href="/documents"
-                className="text-xs font-medium text-[#073B2F] hover:underline inline-flex items-center gap-1"
+                className="text-xs font-semibold text-[#073B2F] hover:underline inline-flex items-center gap-1"
               >
-                View all
-                <ArrowRight className="h-3 w-3" />
+                Manage library
+                <ArrowRight className="h-3.5 w-3.5" />
               </Link>
             </div>
-            <div className="divide-y divide-[#E4EAE6]">
+
+            <div className="divide-y divide-[#E8EEEA]">
               {loadingData ? (
-                <div className="p-6 text-xs text-[#77837D]">Loading documents...</div>
+                <div className="p-8 text-center text-xs text-[#5F716A]">
+                  Loading documents...
+                </div>
               ) : recentDocs.length === 0 ? (
-                <div className="p-6 text-xs text-[#77837D]">
-                  No documents uploaded yet. Upload a PDF or DOCX to get started.
+                <div className="p-8 text-center">
+                  <FileText className="h-7 w-7 text-[#8A9A93] mx-auto mb-2" />
+                  <p className="text-sm font-medium text-[#13251F]">
+                    No documents yet
+                  </p>
+                  <p className="text-xs text-[#5F716A] mt-1">
+                    Upload a PDF or DOCX above to start indexing your workspace.
+                  </p>
                 </div>
               ) : (
                 recentDocs.map((doc) => {
@@ -235,14 +289,21 @@ export default function DashboardPage() {
                     <Link
                       key={doc.id}
                       href={`/documents/${doc.id}`}
-                      className="px-5 py-3.5 flex items-center justify-between hover:bg-[#F7F9F7] transition-colors"
+                      className="px-6 py-4 flex items-center justify-between hover:bg-[#F8FAF9] transition-colors"
                     >
-                      <div className="min-w-0 pr-4">
-                        <p className="text-sm font-medium truncate">{doc.title}</p>
-                        <p className="text-xs text-[#77837D] truncate mt-0.5">
-                          v{v?.versionNumber ?? 1} • {v?.pageCount ?? '—'} pages •{' '}
-                          {v?.chunkCount ?? 0} chunks
-                        </p>
+                      <div className="flex items-center gap-3 min-w-0 pr-4">
+                        <div className="h-9 w-9 rounded-xl bg-[#E8F1EC] text-[#073B2F] flex items-center justify-center shrink-0">
+                          <FileText className="h-4 w-4" />
+                        </div>
+                        <div className="min-w-0">
+                          <p className="text-sm font-semibold text-[#13251F] truncate">
+                            {doc.title}
+                          </p>
+                          <p className="text-xs text-[#5F716A] truncate mt-0.5">
+                            v{v?.versionNumber ?? 1} • {v?.pageCount ?? '—'} pages •{' '}
+                            {v?.chunkCount ?? 0} chunks
+                          </p>
+                        </div>
                       </div>
                       <StatusBadge status={v?.status ?? 'UPLOADED'} />
                     </Link>
@@ -253,44 +314,63 @@ export default function DashboardPage() {
           </section>
 
           {/* Recent conversations */}
-          <section className="bg-white border border-[#E4EAE6] rounded-xl">
-            <div className="px-5 py-4 border-b border-[#E4EAE6] flex items-center justify-between">
-              <h2 className="text-sm font-semibold">Recent conversations</h2>
+          <section className="portal-card overflow-hidden">
+            <div className="px-6 py-4 border-b border-[#DCE4DF] bg-[#F8FAF9] flex items-center justify-between">
+              <div className="flex items-center gap-2">
+                <Sparkles className="h-4 w-4 text-[#073B2F]" />
+                <h2 className="text-sm font-semibold">Recent AI Conversations</h2>
+              </div>
               <Link
                 href="/chat"
-                className="text-xs font-medium text-[#073B2F] hover:underline inline-flex items-center gap-1"
+                className="text-xs font-semibold text-[#073B2F] hover:underline inline-flex items-center gap-1"
               >
-                Open chat
-                <ArrowRight className="h-3 w-3" />
+                Open analyst
+                <ArrowRight className="h-3.5 w-3.5" />
               </Link>
             </div>
-            <div className="divide-y divide-[#E4EAE6]">
+
+            <div className="divide-y divide-[#E8EEEA]">
               {loadingData ? (
-                <div className="p-6 text-xs text-[#77837D]">
+                <div className="p-8 text-center text-xs text-[#5F716A]">
                   Loading conversations...
                 </div>
               ) : recentConvs.length === 0 ? (
-                <div className="p-6 text-xs text-[#77837D]">
-                  No conversations yet. Start a new chat to ask questions across
-                  your active documents.
+                <div className="p-8 text-center">
+                  <MessageSquare className="h-7 w-7 text-[#8A9A93] mx-auto mb-2" />
+                  <p className="text-sm font-medium text-[#13251F]">
+                    No conversations yet
+                  </p>
+                  <p className="text-xs text-[#5F716A] mt-1">
+                    Start a new AI chat to ask citation-verified questions.
+                  </p>
                 </div>
               ) : (
                 recentConvs.map((conv) => (
                   <Link
                     key={conv.id}
                     href={`/chat?id=${conv.id}`}
-                    className="px-5 py-3.5 flex items-center justify-between hover:bg-[#F7F9F7] transition-colors"
+                    className="px-6 py-4 flex items-center justify-between hover:bg-[#F8FAF9] transition-colors"
                   >
-                    <div className="min-w-0 pr-4">
-                      <p className="text-sm font-medium truncate">{conv.title}</p>
-                      <p className="text-xs text-[#77837D] mt-0.5">
-                        {conv.messageCount} messages •{' '}
-                        {conv.documentIds.length === 0
-                          ? 'All active documents'
-                          : `${conv.documentIds.length} scoped document(s)`}
-                      </p>
+                    <div className="flex items-center gap-3 min-w-0 pr-4">
+                      <div className="h-9 w-9 rounded-xl bg-[#F4F7F5] border border-[#DCE4DF] text-[#073B2F] flex items-center justify-center shrink-0">
+                        <MessageSquare className="h-4 w-4" />
+                      </div>
+                      <div className="min-w-0">
+                        <p className="text-sm font-semibold text-[#13251F] truncate">
+                          {conv.title}
+                        </p>
+                        <p className="text-xs text-[#5F716A] mt-0.5 flex items-center gap-1.5">
+                          <Clock className="h-3 w-3 shrink-0" />
+                          <span>
+                            {conv.messageCount} messages •{' '}
+                            {conv.documentIds.length === 0
+                              ? 'All active documents'
+                              : `${conv.documentIds.length} scoped document(s)`}
+                          </span>
+                        </p>
+                      </div>
                     </div>
-                    <ArrowRight className="h-4 w-4 text-[#77837D] shrink-0" />
+                    <ArrowRight className="h-4 w-4 text-[#8A9A93] shrink-0" />
                   </Link>
                 ))
               )}

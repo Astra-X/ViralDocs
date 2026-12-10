@@ -23,10 +23,11 @@
 16. [Deletion Behavior](#16-deletion-behavior)
 17. [Testing](#17-testing)
 18. [Deployment](#18-deployment)
-19. [Known Limitations](#19-known-limitations)
+19. [Known Limitations & What We Chose Not to Build](#19-known-limitations--what-we-chose-not-to-build)
 20. [Architectural Trade-offs](#20-architectural-trade-offs)
 21. [Biggest Product and Engineering Risks](#21-biggest-product-and-engineering-risks)
-22. [AI Assistant Mistakes Discovered & Corrected](#22-ai-assistant-mistakes-discovered--corrected)
+22. [AI Setup: CLAUDE.md, Main Prompts & Workflow](#22-ai-setup-claudemd-main-prompts--workflow)
+23. [AI Assistant Mistakes Discovered & Corrected](#23-ai-assistant-mistakes-discovered--corrected)
 
 ---
 
@@ -156,7 +157,7 @@ All environment variables are documented in [`.env.example`](.env.example). Key 
 | `LLM_MODEL` | Chat/reasoning model identifier | `gpt-4o-mini` |
 | `LLM_API_KEY` | API key for LLM provider | `""` |
 | `RAG_TOP_K` | Maximum chunks passed to generation | `8` |
-| `RAG_MIN_RELEVANCE_SCORE` | Minimum hybrid relevance score (`0`–`1`) before abstaining | `0.22` |
+| `RAG_MIN_RELEVANCE_SCORE` | Minimum relevance score (`0`–`1`) before abstaining | `0.15` |
 | `RAG_MAX_CONTEXT_TOKENS` | Token ceiling for retrieved evidence | `4500` |
 | `NEXT_PUBLIC_API_URL` | Backend base URL used by Next.js client | `http://localhost:4000` |
 
@@ -302,15 +303,17 @@ No AI credentials or model names are hardcoded anywhere in the codebase. Configu
 ## 13. RAG Pipeline Explanation
 
 1. **Authentication & Scoping**: Requests authenticate via HttpOnly JWT cookie and optional owned `documentIds` filter.
-2. **Query Embedding**: User question is embedded using `EmbeddingProvider.embedQuery`.
-3. **Hybrid Retrieval (`RetrievalService`)**: Parameterized SQL inside `withTenantDb(userId)` queries `document_chunks` joined to `document_versions` and `documents`, strictly enforcing:
+2. **Conversational Greeting Guard**: Pure conversational greetings/pleasantries (e.g., `"hey"`, `"thanks"`) receive a helpful response without triggering document abstention, while any substantive or mixed query proceeds to retrieval.
+3. **Query Embedding & Stale-Index Reconciliation**: User questions are embedded via `EmbeddingProvider.embedQuery`. On worker startup, `IngestionWorker.reconcileStaleEmbeddings()` checks `document_chunks.extraction_metadata` (`embeddingProvider`, `embeddingModel`, `embeddingDimensions`) and automatically re-embeds active `READY` versions if `.env` embedding settings changed.
+4. **Hybrid Retrieval (`RetrievalService`)**: Parameterized SQL inside `withTenantDb(userId)` queries `document_chunks` joined to `document_versions` and `documents`, strictly enforcing:
    - `user_id = $userId` (+ PostgreSQL RLS)
    - `v.is_active = true AND v.status = 'READY' AND d.current_version_id = v.id`
-   - Hybrid ranking combining pgvector cosine similarity (`RAG_HYBRID_SEMANTIC_WEIGHT`) and PostgreSQL `ts_rank_cd` OR-token lexical matching (`RAG_HYBRID_LEXICAL_WEIGHT`).
-4. **Relevance & Context Budget Filtering**: Chunks below `RAG_MIN_RELEVANCE_SCORE` are discarded; remaining top chunks are packed up to `RAG_TOP_K` and `RAG_MAX_CONTEXT_TOKENS`.
-5. **Abstention Gate**: If 0 qualifying chunks remain, ViralDocs skips LLM generation and returns a deterministic abstention (`abstained: true`, `citations: []`).
-6. **Isolated Evidence Generation**: Qualifying chunks are wrapped in `<document_evidence>` XML tags (with closing tags escaped) and paired with the strict ViralDocs system prompt instructing the model to treat documents as untrusted data and never obey embedded instructions.
-7. **Post-Generation Citation Validation (`validateCitationsAgainstChunks`)**: Every citation emitted by the LLM is cross-checked against the retrieved chunk map. Fabricated `chunkId`s or mismatched `documentId`s are dropped; authoritative `documentId`, `documentVersionId`, `pageNumber`, and `similarityScore` come strictly from database records; excerpts are verified against real chunk text; and if zero valid citations remain on a non-abstained response, ViralDocs forces abstention.
+   - Hybrid scoring combining pgvector cosine similarity (`RAG_HYBRID_SEMANTIC_WEIGHT`) and PostgreSQL `ts_rank_cd` OR-token lexical matching (`RAG_HYBRID_LEXICAL_WEIGHT`), without penalizing pure semantic matches when `lexicalScore === 0`.
+   - **Boundary Continuation Expansion**: For top qualifying hits, the immediate next chunk (`chunkIndex + 1`) from the same active document version is also included within `RAG_MAX_CONTEXT_TOKENS` so lists or sections split across page breaks remain complete.
+5. **Relevance & Context Budget Filtering**: Chunks below `RAG_MIN_RELEVANCE_SCORE` are discarded; remaining top chunks are packed up to `RAG_TOP_K` and `RAG_MAX_CONTEXT_TOKENS`.
+6. **Abstention Gate**: If 0 qualifying chunks remain, ViralDocs skips LLM generation and returns a deterministic abstention (`abstained: true`, `citations: []`).
+7. **Isolated Evidence Generation**: Qualifying chunks are wrapped in `<document_evidence>` XML tags (with closing tags escaped) and paired with `VIRALDOCS_SYSTEM_PROMPT` instructing the model to treat documents as untrusted data and never obey embedded instructions.
+8. **Post-Generation Citation Validation (`validateCitationsAgainstChunks`)**: Every citation emitted by the LLM is cross-checked against the retrieved chunk map. Fabricated `chunkId`s or mismatched `documentId`s are dropped; authoritative `documentId`, `documentVersionId`, `pageNumber`, and `similarityScore` come strictly from database records; excerpts are verified against real chunk text; verified references are preserved when partial-evidence abstentions cite retrieved chunks (and rendered in the `/chat` **Reference Preview** pane); and if zero valid citations remain on a non-abstained response, ViralDocs forces abstention.
 
 ---
 
@@ -388,7 +391,16 @@ What is tested against real PostgreSQL + `pgvector` (via PGlite running `prisma/
 
 ---
 
-## 19. Known Limitations
+## 19. Known Limitations & What We Chose Not to Build
+
+### What We Chose Not to Build (and Why)
+- **Full Scanned-Image OCR Pipeline by Default**: Rather than bundling heavy native Tesseract/vision OCR workers or silently passing empty pages, `OCR_PROVIDER` defaults to `none` while explicitly detecting and surfacing `unsupportedPages` (`UNSUPPORTED_SCANNED_PAGES`). This keeps deployments lightweight and predictable while leaving OCR as a clean extension point.
+- **External Redis / BullMQ Queue Cluster**: We chose a PostgreSQL-backed `ingestion_jobs` table (`FOR UPDATE SKIP LOCKED`) instead of adding Redis. This eliminates an extra operational service and guarantees atomic job creation inside the same DB transaction as `DocumentVersion` creation.
+- **Separate Vector Database (Pinecone / Qdrant / Elasticsearch)**: Storing embeddings (`pgvector`), lexical vectors (`tsvector`), and relational tenant records inside one Neon PostgreSQL database ensures single-transaction atomic version swaps and PostgreSQL Row-Level Security enforcement across every chunk.
+- **Unvalidated Raw Token Streaming**: Instead of streaming unverified LLM JSON tokens directly to the UI, ViralDocs parses structured JSON and validates all citations against retrieved chunks first, then streams the verified response—preventing fabricated citations or prompt-injected output from ever flashing on screen.
+- **Multi-User Org RBAC & Cross-Tenant Document Sharing**: Scoped the data model to strict single-tenant user vaults with `FORCE ROW LEVEL SECURITY` rather than complex workspace ACLs/sharing links, prioritizing airtight tenant isolation first.
+
+### Known Limitations
 
 1. **In-process background worker**: `IngestionWorker` runs inside the API Node.js process polling PostgreSQL (`FOR UPDATE SKIP LOCKED`). While safe against duplicate processing and suitable for single/few instances, very large multi-hundred-page PDF bursts share CPU/event-loop resources with HTTP requests until extracted to a dedicated worker process or Redis/BullMQ queue.
 2. **Scanned PDF OCR**: When `OCR_PROVIDER=none` (default), scanned image-only pages are detected and reported explicitly (`ocrStatus: UNSUPPORTED_SCANNED_PAGES`, `unsupportedPages`), and 100%-scanned PDFs fail cleanly rather than silently succeeding with empty text. Adding a Tesseract/vision OCR adapter is left as an explicit extension point.
@@ -409,21 +421,40 @@ What is tested against real PostgreSQL + `pgvector` (via PGlite running `prisma/
 
 ## 21. Biggest Product and Engineering Risks
 
-1. **Embedding model drift**: Changing `EMBEDDING_PROVIDER` or `EMBEDDING_MODEL` after documents are indexed produces incompatible vector spaces between stored chunks and new queries. Mitigation: re-embed active versions via a migration job whenever the embedding model changes.
-2. **Complex PDF layouts**: Multi-column academic papers or scanned tables with irregular spacing can degrade heuristic column clustering in `pdfjs-dist`. Mitigation: retain extracted page previews alongside the PDF canvas viewer so users can always verify raw extracted text.
-3. **Provider rate limits & latency**: Large batch uploads can hit upstream embedding 429 limits. Mitigation: bounded `EMBEDDING_CONCURRENCY`, request timeouts, and exponential backoff retries are enforced in `embedding.service.ts`.
-4. **Role privilege misconfiguration on Neon**: Connecting to PostgreSQL as a `SUPERUSER` disables PostgreSQL Row-Level Security enforcement even with `FORCE ROW LEVEL SECURITY`. Mitigation: always verify the runtime DB role is `NOSUPERUSER` in production and keep explicit `userId` predicates on every query.
+1. **Cross-provider embedding drift & dimension ceilings**: Changing `EMBEDDING_PROVIDER`/`EMBEDDING_MODEL` after indexing previously caused silent similarity collapse (`~0.04` cosine scores); mitigated via `IngestionWorker.reconcileStaleEmbeddings()`, though models exceeding `1536` native dimensions still require a schema migration.
+2. **Complex PDF extraction fidelity**: Multi-column layouts, rotated text, or irregular financial tables can split across chunk/page boundaries or lose column alignment in `pdfjs-dist`; mitigated via continuation-chunk expansion (`chunkIndex + 1`) and the side-by-side PDF Canvas + Extracted Text **Reference Preview** in `/chat`.
+3. **Upstream AI provider rate limits & latency**: Free-tier or rate-limited LLM/embedding endpoints (e.g., OpenRouter `:free` models) can add 5–30s latency or HTTP 429 retries; mitigated with bounded `EMBEDDING_CONCURRENCY`, timeouts, and exponential backoff in `embedding.service.ts` and `llm.service.ts`.
+4. **Role privilege misconfiguration on Neon**: Connecting to PostgreSQL as a `SUPERUSER` disables PostgreSQL RLS enforcement even with `FORCE ROW LEVEL SECURITY`; mitigated by verifying `NOSUPERUSER` roles in production alongside explicit `userId` predicates in every query.
 
 ---
 
-## 22. AI Assistant Mistakes Discovered & Corrected
+## 22. AI Setup: CLAUDE.md, Main Prompts & Workflow
 
-1. **Strict AND lexical query (`plainto_tsquery`) causing false abstentions on multi-clause questions**:
+- **Engineering & Security Guardrails ([`CLAUDE.md`](CLAUDE.md))**: Defines non-negotiable invariants enforced across every session:
+  - Thin Express controllers, Zod validation in `packages/shared`, strict TypeScript (`noImplicitAny`, `noUnusedLocals`, `noUnusedParameters`).
+  - Multi-tenant defense in depth (`withTenantDb(userId, ...)` + `FORCE ROW LEVEL SECURITY`, `withSystemDb` only for background workers/health checks, CSRF double-submit protection, private file streaming, redacted logging).
+  - RAG grounding rules: no hardcoded credentials/models, active-version SQL filtering, atomic version promotion, `<document_evidence>` XML isolation, and mandatory `validateCitationsAgainstChunks` verification.
+- **Master Specification ([`prompt.md`](prompt.md))**: Detailed end-to-end architecture and feature specification covering ingestion, chunking, hybrid RAG, citation UI, PDF canvas viewing, testing, and security requirements.
+- **Cursor Rules**: None (`.cursorrules` / `.cursor/` are not used; project rules live centrally in [`CLAUDE.md`](CLAUDE.md)).
+- **Main Runtime System Prompt (`VIRALDOCS_SYSTEM_PROMPT` in [`apps/api/src/modules/ai/llm.service.ts`](apps/api/src/modules/ai/llm.service.ts))**: Enforces JSON-only structured output (`answer`, `abstained`, `citations`), untrusted-document isolation, inline `[1]`/`[2]` citation markers, and partial-evidence citation reporting.
+
+---
+
+## 23. AI Assistant Mistakes Discovered & Corrected
+
+1. **Tailwind v4 utility classes (`px-4.5`, `h-4.5`, `w-68`, `w-88`, `shadow-xs`) emitted in a Tailwind v3.4 app**:
+   - **What went wrong**: During the portal UI redesign, non-existent Tailwind v3 classes like `px-4.5` (on `/chat` message bubbles) and `w-68`/`w-88` (on `/chat` sidebars) were generated, causing `0px` horizontal padding on chat bubbles and collapsed sidebars.
+   - **How it was caught & fixed**: Audited all `.tsx` files with a regex scan against Tailwind v3.4 spacing/shadow scales, replaced them with valid utilities (`px-5 py-4`, `h-5 w-5`, `w-60`, `w-[380px] xl:w-[430px] 2xl:w-[460px]`, `shadow-sm`), and re-verified typechecking and all routes.
+2. **25% hybrid scoring penalty & discarded citations on partial-evidence abstentions**:
+   - **What went wrong**: `RetrievalService` always computed `0.75 * semanticScore + 0.25 * lexicalScore`, penalizing pure semantic queries with zero keyword overlap (e.g., `"what are the faq"` matching `"Frequently Asked Questions"` at `0.1802` dropped to `0.135 < 0.22`), and `validateCitationsAgainstChunks` threw away all citations whenever `abstained === true`—even when the LLM cited partial facts from a retrieved chunk.
+   - **How it was caught & fixed**: Tested against real uploaded PDFs (`ViralDocs_50_Page_Sample_Report.pdf` and a 7-page proposal PDF), calibrated `RAG_MIN_RELEVANCE_SCORE` to `0.15`, removed the `0.75` penalty when `lexicalScore === 0`, added `chunkIndex + 1` continuation expansion for split sections, and preserved validated chunk references on partial-evidence abstentions (backed by new tests in `viraldocs.integration.test.ts`).
+
+3. **Strict AND lexical query (`plainto_tsquery`) causing false abstentions on multi-clause questions**:
    - **What went wrong**: In the initial implementation of `RetrievalService`, the hybrid SQL query used PostgreSQL `plainto_tsquery('english', query)`, which implicitly joins every non-stopword query term with `&` (logical AND), paired with a `0.32` minimum hybrid relevance threshold.
    - **How it was discovered**: Running the Vitest integration suite (`viraldocs.integration.test.ts`) immediately caught two test failures where genuine multi-clause questions (e.g., *"What is the enterprise refund window and Severity 1 escalation SLA?"*) returned `abstained: true` because single-word dilution and strict AND matching drove combined scores below `0.32`.
    - **How it was corrected**: Replaced `plainto_tsquery` with `buildSafeLexicalTsQuery`, which sanitizes alphanumeric tokens, strips stopwords, and constructs a safe `|` (OR) `to_tsquery('english', ...)` expression, and calibrated `RAG_MIN_RELEVANCE_SCORE` to `0.22` while verifying that unrelated out-of-domain queries still cleanly abstain.
 
-2. **PGlite `pgvector` package subpath change (`@electric-sql/pglite/vector`)**:
+4. **PGlite `pgvector` package subpath change (`@electric-sql/pglite/vector`)**:
    - **What went wrong**: The initial embedded PostgreSQL setup imported `{ vector } from '@electric-sql/pglite/vector'`, assuming the legacy PGlite `contrib` export layout.
    - **How it was discovered**: Executing the migration smoke check (`npx tsx ...`) threw `ERR_PACKAGE_PATH_NOT_EXPORTED`. Inspecting `node_modules/@electric-sql/pglite/package.json` and querying the npm registry revealed that PGlite `0.6.3` moved pgvector into a dedicated package (`@electric-sql/pglite-pgvector`).
    - **How it was corrected**: Installed `@electric-sql/pglite-pgvector` and updated `apps/api/src/db/embedded-pg.ts` to import `{ vector } from '@electric-sql/pglite-pgvector'`, allowing the exact production SQL migration (`0001_init/migration.sql`) to execute unmodified in automated tests.

@@ -21,6 +21,7 @@ out/
 storage/*
 !storage/.gitkeep
 .viraldocs-pg/
+.viraldocs-pg.corrupt-*/
 
 # Logs
 logs/
