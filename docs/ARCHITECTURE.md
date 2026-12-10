@@ -56,16 +56,19 @@ User Question (POST /api/conversations/:id/messages[/stream])
   ▼
 Auth & Ownership Verification (withTenantDb)
   │
-  ▼
-EmbeddingProvider.embedQuery(question)
+  ├──(Pure Greeting / Pleasantry)──► Direct helpful reply (abstained = false, citations = [])
   │
+  ▼ (Substantive Query)
+EmbeddingProvider.embedQuery(question)
+  │  (Startup: IngestionWorker.reconcileStaleEmbeddings() keeps active chunks synced)
   ▼
 RetrievalService (Parameterized SQL + RLS)
   ├─ Filter: user_id = $userId AND is_active = true AND status = 'READY'
   ├─ Optional Filter: document_id = ANY($scopedDocIds)
-  ├─ Score: semanticWeight * cosineSim + lexicalWeight * normalizedTsRank
-  ├─ Threshold: drop chunks below RAG_MIN_RELEVANCE_SCORE
-  └─ Budget: pack top chunks up to RAG_MAX_CONTEXT_TOKENS
+  ├─ Score: lexicalScore > 0 ? max(semanticScore, hybrid) : semanticScore
+  ├─ Threshold: drop chunks below RAG_MIN_RELEVANCE_SCORE (0.15 default)
+  ├─ Boundary Expansion: attach immediate continuation chunk (chunkIndex + 1) for top hits
+  └─ Budget: pack top chunks up to RAG_TOP_K & RAG_MAX_CONTEXT_TOKENS
   │
   ├──(0 chunks)──► Deterministic Abstention (abstained = true, citations = [])
   │
@@ -80,7 +83,8 @@ validateCitationsAgainstChunks
   ├─ Drop fabricated/unretrieved chunkIds
   ├─ Re-bind authoritative documentId, versionId, pageNumber from DB chunks
   ├─ Verify excerpt against real chunk content
-  └─ Force abstention if zero valid citations remain
+  ├─ Preserve verified citations on partial-evidence abstentions
+  └─ Force abstention if non-abstained response has zero valid citations
   │
   ▼
 Persist Assistant Message + Verified Citations -> Stream/Return to Client

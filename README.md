@@ -223,10 +223,10 @@ Start individual services if desired:
 
 ```bash
 npm run dev:api   # Express API + background ingestion worker on http://localhost:4000
-npm run dev:web   # Next.js App Router UI on http://localhost:3000
+npm run dev:web   # Next.js App Router UI (--turbopack) on http://localhost:3000
 ```
 
-> **Note**: If `DATABASE_URL` is omitted in `development` (or `USE_EMBEDDED_DB=true`), `apps/api` starts an embedded PGlite + pgvector instance persisted under `.viraldocs-pg/` and applies `prisma/migrations/0001_init/migration.sql` automatically.
+> **Note**: If `DATABASE_URL` is omitted in `development` (or `USE_EMBEDDED_DB=true`), `apps/api` starts an embedded PGlite + pgvector instance persisted under `.viraldocs-pg/` and applies `prisma/migrations/0001_init/migration.sql` automatically (and backs up + reinitializes `.viraldocs-pg` if an abrupt shutdown leaves a corrupted WAL). Avoid running two concurrent `npm run dev` processes against the same `.viraldocs-pg` directory.
 
 ---
 
@@ -363,7 +363,7 @@ What is tested against real PostgreSQL + `pgvector` (via PGlite running `prisma/
 - Empty/scanned PDF handling (`FAILED` status, explicit `unsupportedPages` reporting).
 - Cross-tenant isolation across documents, original files, extracted pages, conversations, and RAG retrieval.
 - Atomic document replacement (version isolation + preserving working `v1` when `v2` fails).
-- Grounded RAG answers with valid page citations, abstention when source documents lack the requested facts, prompt-injection resistance, and citation validator unit tests against fabricated LLM citations.
+- Grounded RAG answers with valid page citations, abstention when source documents lack the requested facts, prompt-injection resistance, partial-abstention reference preservation, greeting handling, automatic stale-embedding reconciliation, and citation validator unit tests against fabricated LLM citations.
 - Idempotent permanent deletion and storage failure rollback safety (`503` abort when storage fails).
 
 ---
