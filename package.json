@@ -9,6 +9,7 @@
     "apps/web"
   ],
   "scripts": {
+    "postinstall": "npx prisma generate --schema=prisma/schema.prisma && npm --workspace=@viraldocs/shared run build",
     "predev": "npm --workspace=@viraldocs/shared run build",
     "dev": "concurrently -n api,web -c cyan,green \"npm --workspace=@viraldocs/api run dev\" \"npm --workspace=@viraldocs/web run dev\"",
     "dev:api": "npm --workspace=@viraldocs/api run dev",

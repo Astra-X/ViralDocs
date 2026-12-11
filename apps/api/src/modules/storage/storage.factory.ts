@@ -4,8 +4,15 @@ import { logger } from '../../lib/logger.js';
 import { LocalDiskStorageProvider } from './local-storage.provider.js';
 import { S3StorageProvider } from './s3-storage.provider.js';
 import type { StorageProvider } from './storage.types.js';
+import { VercelBlobStorageProvider } from './vercel-blob-storage.provider.js';
 
 export function createStorageProvider(): StorageProvider {
+  if (env.STORAGE_PROVIDER === 'vercel-blob') {
+    return new VercelBlobStorageProvider({
+      token: env.BLOB_READ_WRITE_TOKEN || undefined,
+    });
+  }
+
   if (env.STORAGE_PROVIDER === 's3') {
     return new S3StorageProvider({
       bucket: env.S3_BUCKET,
@@ -19,7 +26,7 @@ export function createStorageProvider(): StorageProvider {
 
   if (env.NODE_ENV === 'production') {
     logger.warn(
-      'STORAGE_PROVIDER=local is active in production; configure STORAGE_PROVIDER=s3 for durable private object storage.'
+      'STORAGE_PROVIDER=local is active in production; configure STORAGE_PROVIDER=vercel-blob or s3 for durable private object storage.'
     );
   }
 

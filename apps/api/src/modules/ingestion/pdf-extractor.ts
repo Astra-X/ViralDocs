@@ -1,5 +1,12 @@
 import * as pdfjsLib from 'pdfjs-dist/legacy/build/pdf.mjs';
+import * as pdfjsWorker from 'pdfjs-dist/legacy/build/pdf.worker.mjs';
 import type { OcrStatus } from '@viraldocs/shared';
+
+// Bind pdfjs worker in-process so serverless bundlers do not rely on dynamic worker file lookup.
+const globalScope = globalThis as unknown as { pdfjsWorker?: unknown };
+if (!globalScope.pdfjsWorker) {
+  globalScope.pdfjsWorker = pdfjsWorker;
+}
 import { env } from '../../config/env.js';
 import {
   PermanentExtractionError,

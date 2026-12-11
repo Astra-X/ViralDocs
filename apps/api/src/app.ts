@@ -39,9 +39,20 @@ export function createApp(deps: AppDependencies = {}): CreatedApp {
   const app = express();
   app.set('trust proxy', 1);
 
-  const allowedOrigins = env.CORS_ORIGIN.split(',')
-    .map((o) => o.trim())
-    .filter(Boolean);
+  const allowedOrigins = new Set(
+    env.CORS_ORIGIN.split(',')
+      .map((o) => o.trim())
+      .filter(Boolean)
+  );
+  for (const host of [
+    process.env.VERCEL_URL,
+    process.env.VERCEL_BRANCH_URL,
+    process.env.VERCEL_PROJECT_PRODUCTION_URL,
+  ]) {
+    if (host) {
+      allowedOrigins.add(`https://${host}`);
+    }
+  }
 
   app.use(
     helmet({
@@ -52,7 +63,7 @@ export function createApp(deps: AppDependencies = {}): CreatedApp {
   app.use(
     cors({
       origin: (origin, callback) => {
-        if (!origin || allowedOrigins.includes(origin)) {
+        if (!origin || allowedOrigins.has(origin)) {
           callback(null, true);
         } else {
           callback(new Error('Origin not allowed by CORS'));

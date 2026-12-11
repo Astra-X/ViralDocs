@@ -1,4 +1,5 @@
 import crypto from 'node:crypto';
+import { waitUntil } from '@vercel/functions';
 import { env } from '../../config/env.js';
 import { withSystemDb } from '../../db/prisma.js';
 import { logger } from '../../lib/logger.js';
@@ -67,6 +68,20 @@ export class IngestionWorker implements IngestionTrigger {
         this.timer = null;
       }
       this.scheduleNext(10);
+      return;
+    }
+
+    // In serverless environments (Vercel Functions), there is no background
+    // polling loop; extend the invocation lifetime to drain queued jobs.
+    if (this.stopped && process.env.VERCEL === '1') {
+      waitUntil(
+        this.drainPendingJobs().catch((err) => {
+          logger.error('Serverless ingestion drain error', {
+            workerId: this.workerId,
+            errorMessage: err instanceof Error ? err.message : String(err),
+          });
+        })
+      );
     }
   }
 

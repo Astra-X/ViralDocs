@@ -38,7 +38,8 @@ const envSchema = z.object({
   API_RATE_LIMIT_WINDOW_MS: z.coerce.number().int().positive().default(60_000),
   API_RATE_LIMIT_MAX: z.coerce.number().int().positive().default(200),
 
-  STORAGE_PROVIDER: z.enum(['local', 's3']).default('local'),
+  STORAGE_PROVIDER: z.enum(['local', 's3', 'vercel-blob']).default('local'),
+  BLOB_READ_WRITE_TOKEN: z.string().default(''),
   LOCAL_STORAGE_DIR: z.string().default('./storage'),
   S3_BUCKET: z.string().default(''),
   S3_REGION: z.string().default('us-east-1'),
@@ -95,6 +96,22 @@ export function loadEnv(overrides: Partial<NodeJS.ProcessEnv> = {}): AppEnv {
   const raw = { ...process.env, ...overrides };
   const parsed = envSchema.parse(raw);
 
+  const vercelHost =
+    raw.VERCEL_PROJECT_PRODUCTION_URL || raw.VERCEL_URL || '';
+  const resolvedAppUrl =
+    !raw.APP_URL && vercelHost ? `https://${vercelHost}` : parsed.APP_URL;
+
+  const hasVercelBlobCreds = Boolean(
+    parsed.BLOB_READ_WRITE_TOKEN ||
+      (raw.VERCEL_OIDC_TOKEN && raw.BLOB_STORE_ID)
+  );
+  const resolvedStorageProvider =
+    !raw.STORAGE_PROVIDER &&
+    parsed.NODE_ENV === 'production' &&
+    hasVercelBlobCreds
+      ? 'vercel-blob'
+      : parsed.STORAGE_PROVIDER;
+
   if (parsed.NODE_ENV === 'production') {
     if (
       parsed.JWT_SECRET.includes('dev-insecure') ||
@@ -107,13 +124,12 @@ export function loadEnv(overrides: Partial<NodeJS.ProcessEnv> = {}): AppEnv {
     if (parsed.USE_EMBEDDED_DB) {
       throw new Error('USE_EMBEDDED_DB cannot be enabled in production.');
     }
-    if (!parsed.DATABASE_URL) {
-      throw new Error('DATABASE_URL is required in production.');
-    }
   }
 
   return {
     ...parsed,
+    APP_URL: resolvedAppUrl,
+    STORAGE_PROVIDER: resolvedStorageProvider,
     REPO_ROOT: repoRoot,
     MAX_UPLOAD_SIZE_BYTES: Math.floor(parsed.MAX_UPLOAD_SIZE_MB * 1024 * 1024),
     IS_COOKIE_SECURE:

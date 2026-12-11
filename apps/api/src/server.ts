@@ -19,6 +19,8 @@ async function bootstrap(): Promise<void> {
     logger.warn(
       'Running with embedded local PGlite + pgvector database. Configure DATABASE_URL for Neon PostgreSQL.'
     );
+  } else if (env.NODE_ENV === 'production' && !env.DATABASE_URL) {
+    throw new Error('DATABASE_URL is required in production.');
   }
 
   const { app, ingestionWorker } = createApp();
