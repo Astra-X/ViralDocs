@@ -339,6 +339,35 @@ describe('Unit & Edge-Case Security Tests', () => {
       expect(unrelated.status).toBe(201);
       expect(unrelated.body.assistantMessage.abstained).toBe(true);
 
+      // Vercel same-origin CSRF checks allow same-host origin and block cross-site origins
+      const prevVercel = process.env.VERCEL;
+      process.env.VERCEL = '1';
+      try {
+        const sameOriginConv = await user.agent
+          .post('/api/conversations')
+          .set('X-CSRF-Token', user.csrfToken)
+          .set('Host', 'viraldocs.vercel.app')
+          .set('X-Forwarded-Proto', 'https')
+          .set('Origin', 'https://viraldocs.vercel.app')
+          .send({ documentIds: [docId] });
+        expect(sameOriginConv.status).toBe(201);
+
+        const crossOriginConv = await user.agent
+          .post('/api/conversations')
+          .set('X-CSRF-Token', user.csrfToken)
+          .set('Host', 'viraldocs.vercel.app')
+          .set('X-Forwarded-Proto', 'https')
+          .set('Origin', 'https://evil.example')
+          .send({ documentIds: [docId] });
+        expect(crossOriginConv.status).toBe(403);
+      } finally {
+        if (prevVercel === undefined) {
+          delete process.env.VERCEL;
+        } else {
+          process.env.VERCEL = prevVercel;
+        }
+      }
+
       await created.ingestionWorker.stop();
     });
   });

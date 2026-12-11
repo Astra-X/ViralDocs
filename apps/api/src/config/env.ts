@@ -1,3 +1,4 @@
+import type { Request } from 'express';
 import dotenv from 'dotenv';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
@@ -140,3 +141,42 @@ export function loadEnv(overrides: Partial<NodeJS.ProcessEnv> = {}): AppEnv {
 }
 
 export const env: AppEnv = loadEnv();
+
+export function getAllowedOrigins(): Set<string> {
+  const origins = new Set(
+    env.CORS_ORIGIN.split(',')
+      .map((o) => o.trim())
+      .filter(Boolean)
+  );
+  if (process.env.VERCEL === '1') {
+    for (const host of [
+      process.env.VERCEL_URL,
+      process.env.VERCEL_BRANCH_URL,
+      process.env.VERCEL_PROJECT_PRODUCTION_URL,
+    ]) {
+      if (host) {
+        origins.add(`https://${host}`);
+      }
+    }
+    origins.add(env.APP_URL);
+  }
+  return origins;
+}
+
+export function isAllowedOrigin(
+  req: Pick<Request, 'protocol' | 'get'>,
+  origin: string | undefined
+): boolean {
+  if (!origin) return true;
+  const allowedOrigins = getAllowedOrigins();
+  if (allowedOrigins.has(origin)) {
+    return true;
+  }
+  if (process.env.VERCEL === '1') {
+    const host = req.get('host');
+    if (host && origin === `${req.protocol}://${host}`) {
+      return true;
+    }
+  }
+  return false;
+}

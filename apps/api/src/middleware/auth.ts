@@ -2,7 +2,7 @@ import crypto from 'node:crypto';
 import type { NextFunction, Request, Response } from 'express';
 import rateLimit from 'express-rate-limit';
 import jwt from 'jsonwebtoken';
-import { env } from '../config/env.js';
+import { env, isAllowedOrigin } from '../config/env.js';
 import { ForbiddenError, UnauthorizedError } from '../lib/errors.js';
 
 export const AUTH_COOKIE_NAME = 'viraldocs_token';
@@ -132,11 +132,8 @@ export function requireCsrf(req: Request, _res: Response, next: NextFunction): v
     return;
   }
 
-  const allowedOrigins = env.CORS_ORIGIN.split(',')
-    .map((o) => o.trim())
-    .filter(Boolean);
   const origin = req.header('origin');
-  if (origin && allowedOrigins.length > 0 && !allowedOrigins.includes(origin)) {
+  if (!isAllowedOrigin(req, origin)) {
     next(new ForbiddenError('Invalid request origin'));
     return;
   }

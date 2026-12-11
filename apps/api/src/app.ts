@@ -2,7 +2,7 @@ import cookieParser from 'cookie-parser';
 import cors from 'cors';
 import express, { type Express } from 'express';
 import helmet from 'helmet';
-import { env } from './config/env.js';
+import { getAllowedOrigins } from './config/env.js';
 import { getPrisma } from './db/prisma.js';
 import { errorHandler, NotFoundError } from './lib/errors.js';
 import { createEmbeddingProvider } from './modules/ai/embedding.service.js';
@@ -39,20 +39,7 @@ export function createApp(deps: AppDependencies = {}): CreatedApp {
   const app = express();
   app.set('trust proxy', 1);
 
-  const allowedOrigins = new Set(
-    env.CORS_ORIGIN.split(',')
-      .map((o) => o.trim())
-      .filter(Boolean)
-  );
-  for (const host of [
-    process.env.VERCEL_URL,
-    process.env.VERCEL_BRANCH_URL,
-    process.env.VERCEL_PROJECT_PRODUCTION_URL,
-  ]) {
-    if (host) {
-      allowedOrigins.add(`https://${host}`);
-    }
-  }
+  const allowedOrigins = getAllowedOrigins();
 
   app.use(
     helmet({
