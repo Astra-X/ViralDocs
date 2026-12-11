@@ -2,9 +2,9 @@ import cookieParser from 'cookie-parser';
 import cors from 'cors';
 import express, { type Express } from 'express';
 import helmet from 'helmet';
-import { getAllowedOrigins } from './config/env.js';
+import { isAllowedOrigin } from './config/env.js';
 import { getPrisma } from './db/prisma.js';
-import { errorHandler, NotFoundError } from './lib/errors.js';
+import { errorHandler, ForbiddenError, NotFoundError } from './lib/errors.js';
 import { createEmbeddingProvider } from './modules/ai/embedding.service.js';
 import type { EmbeddingProvider } from './modules/ai/embedding.types.js';
 import { createLLMProvider } from './modules/ai/llm.service.js';
@@ -39,8 +39,6 @@ export function createApp(deps: AppDependencies = {}): CreatedApp {
   const app = express();
   app.set('trust proxy', 1);
 
-  const allowedOrigins = getAllowedOrigins();
-
   app.use(
     helmet({
       crossOriginResourcePolicy: { policy: 'cross-origin' },
@@ -48,17 +46,18 @@ export function createApp(deps: AppDependencies = {}): CreatedApp {
   );
 
   app.use(
-    cors({
-      origin: (origin, callback) => {
-        if (!origin || allowedOrigins.has(origin)) {
-          callback(null, true);
-        } else {
-          callback(new Error('Origin not allowed by CORS'));
-        }
-      },
-      credentials: true,
-      methods: ['GET', 'POST', 'PUT', 'PATCH', 'DELETE', 'OPTIONS'],
-      allowedHeaders: ['Content-Type', 'X-CSRF-Token'],
+    cors<express.Request>((req, callback) => {
+      const origin = req.header('origin');
+      if (isAllowedOrigin(req, origin)) {
+        callback(null, {
+          origin: origin || true,
+          credentials: true,
+          methods: ['GET', 'POST', 'PUT', 'PATCH', 'DELETE', 'OPTIONS'],
+          allowedHeaders: ['Content-Type', 'X-CSRF-Token'],
+        });
+      } else {
+        callback(new ForbiddenError('Origin not allowed by CORS'));
+      }
     })
   );
 
