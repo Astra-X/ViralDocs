@@ -9,7 +9,7 @@
       "root": "apps/api",
       "framework": "express",
       "buildCommand": "npm run build:vercel",
-      "entrypoint": "dist/vercel.mjs"
+      "entrypoint": "entrypoint.mjs"
     }
   },
   "rewrites": [
